@@ -569,8 +569,18 @@ async function getConfig(){
 async function saveConfig(){
   const cents=parseMoney(document.querySelector("#valorEntrega").value),msg=document.querySelector("#saveMsg");
   if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
-  try{const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}await db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});await db.collection("configuracoes").doc("entregadorPublico").set({valorEntregaCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});await backfillDeliveryPayout();document.querySelector("#currentValue").textContent=money(cents);msg.textContent="Configuração salva no Firebase.";msg.className="save-msg ok";}
-  catch(e){msg.textContent="Não foi possível salvar no Firebase.";msg.className="save-msg error";}
+  try{
+    const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();
+    if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}
+    await db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    let publicConfigSaved=true;
+    try{await db.collection("configuracoes").doc("entregadorPublico").set({valorEntregaCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}
+    catch(publicError){publicConfigSaved=false;console.warn("Publique as regras Firestore atualizadas para liberar a taxa ao app do entregador.",publicError);}
+    await backfillDeliveryPayout();
+    document.querySelector("#currentValue").textContent=money(cents);
+    msg.textContent=publicConfigSaved?"Configuração salva no Firebase.":"Valor salvo. Falta publicar as regras Firestore para compartilhar com o app do entregador.";
+    msg.className=publicConfigSaved?"save-msg ok":"save-msg error";
+  }catch(e){msg.textContent="Não foi possível salvar no Firebase.";msg.className="save-msg error";}
 }
 async function showSettings(){
   setActive("settings");setTitle("Configurações");const c=await getConfig();

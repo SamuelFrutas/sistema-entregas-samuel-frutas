@@ -144,8 +144,7 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Adicionados Firebase BoM e dependência `firebase-appcheck-playintegrity`, plugin Google Services e documentação de configuração.
 - A cópia empacotada de `firebase-sync.js` foi atualizada e conferida byte a byte com a origem.
 - Verificação estática: sintaxe JS PASS; dependência Play Integrity presente; instalação nativa e ponte de token presentes; pacote Android separado preservado.
-- **Bloqueio externo para build/aceitação:** falta registrar no Firebase um novo app Android com pacote `br.com.samuelfrutas.modoentregador` e colocar o respectivo `google-services.json` em `modo-entregador-android/app/google-services.json`. O JSON do APK atual não serve, pois identifica outro package name. Depois disso, ainda será necessário cadastrar o SHA-256 do certificado de assinatura no App Check e executar build + teste real. Nenhum acesso ao Firebase Console foi feito e nenhum enforcement foi alterado.
-- Portanto, a etapa 4 está preparada no código, mas não pode ser declarada concluída/validada até receber o arquivo de configuração do novo app e concluir o build/teste Android.
+- **Configuração local confirmada:** o arquivo `modo-entregador-android/app/google-services.json` foi conferido e já contém o cliente Android `br.com.samuelfrutas.modoentregador`. O build do APK isolado já foi executado com sucesso em CI; falta concluir o aceite no aparelho e confirmar App Check Play Integrity com o SHA-256 do certificado do APK de teste. Nenhum enforcement nem configuração do aplicativo antigo foi alterado.
 
 
 ## Atualização — fidelidade visual e migração da interface

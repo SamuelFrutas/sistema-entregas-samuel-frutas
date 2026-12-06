@@ -42,12 +42,16 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - A conclusão desta auditoria não significa que o PWA, a sincronização ou o APK já foram implementados.
 
 ## Histórico
+- Ajustes adicionais da etapa 2: transações IndexedDB aguardam conclusão; opção de bloco com letras; estratégia de cache offline revisada. Commits: `32d6f27`, `3a651ab`, `ade55d9`, `c5cdc23`.
 - Branch criada: `feature/modo-entregador-pwa`
 - Nenhum arquivo do APK antigo, Dashboard ou regras Firebase foi alterado.
 
 ## Etapa 2 — andamento
 - Criados `index.html`, `styles.css`, `app.js`, `manifest.webmanifest` e `sw.js` dentro de `modo-entregador/`.
-- Interface inicial permite cadastrar, editar, listar e finalizar entregas.
+- Interface permite cadastrar, editar, listar e finalizar entregas.
+- Incluída a opção de permitir letras no campo bloco, mantendo a validação numérica padrão quando a opção fica desmarcada.
+- Leituras e gravações IndexedDB agora aguardam a conclusão da transação, não apenas o sucesso da requisição, reduzindo o risco de informar salvamento antes da confirmação do banco.
+- Service worker atualizado: navegação tenta a rede e usa a cópia em cache quando offline; arquivos locais continuam com cache-first. Requisições externas não são interceptadas.
 - Corrigida a validação numérica de prédio, bloco e apartamento; campos são habilitados/desabilitados conforme as opções “sem bloco” e “sem endereço”.
 - Persistência local implementada com IndexedDB; não depende de localStorage para os registros.
 - Manifesto e service worker adicionados para instalação e cache do aplicativo após o primeiro carregamento.

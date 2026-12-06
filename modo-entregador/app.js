@@ -1,8 +1,8 @@
 
 (()=>{"use strict";
 const $=s=>document.querySelector(s),KEY="samuel_entregador_novo_v1";
-let items=[],page="home",draft={},step=1,editing=null,query="",reorderMode=false,ratePerDelivery=Number(localStorage.getItem("sabor_real_valor_entrega_centavos"))||0,lastRenderedDay=today();const PHONE_KEY="sabor_real_whatsapp",DEFAULT_PHONE="5521972837869";
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+let items=[],page="home",draft={},step=1,editing=null,query="",reorderMode=false,ratePerDelivery=Number(localStorage.getItem("sabor_real_valor_entrega_centavos"))||0,lastRenderedDay=today();const PHONE_KEY="sabor_real_whatsapp",DEFAULT_PHONE="5521972837869";
 const money=c=>c==null?"—":(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const cents=s=>{let v=String(s||"").trim().replace(/R\$\s?/i,"").replace(/\s/g,"");if(!v)return null;if(v.includes(","))v=v.replace(/\./g,"").replace(",",".");v=v.replace(/[^0-9.]/g,"");if((v.match(/\./g)||[]).length>1)return null;let n=Number(v);return Number.isFinite(n)&&n>=0?Math.round(n*100):null};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

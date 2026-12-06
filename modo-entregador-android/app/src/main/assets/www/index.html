@@ -2,43 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#061522"><meta name="description" content="Modo Entregador — controle de entregas">
+<meta name="theme-color" content="#030e18"><meta name="description" content="Modo Entregador — controle de entregas">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.css">
 <title>Modo Entregador</title>
 </head>
-<body>
-<header class="top"><div class="logo">🚚</div><div><strong>Modo Entregador</strong><small>CONTROLE DE ENTREGAS</small></div><span id="network" class="network">● Verificando</span></header>
-<main>
-<section class="protection" aria-live="polite"><strong id="storageStatus">Verificando proteção do armazenamento…</strong><small id="draftStatus">Rascunhos são salvos automaticamente enquanto você preenche.</small><small id="storageUsage"></small><small id="firebaseStatus" aria-live="polite">Conectando ao Firebase…</small></section>
-<section class="summary"><div><small>ENTREGAS PENDENTES</small><b id="pendingCount">0</b></div><div><small>REALIZADAS HOJE</small><b id="doneCount">0</b></div></section>
-<nav class="tabs"><button class="tab active" data-view="pending">Pendentes</button><button class="tab" data-view="done">Realizadas</button><button class="tab" data-view="day">Meu Dia</button></nav>
-<section id="formPanel" class="panel hidden">
-<h2 id="formTitle">Nova entrega</h2>
-<form id="deliveryForm">
-<div class="grid"><label>Prédio<input name="predio" inputmode="numeric"></label><label>Bloco<input name="bloco"></label></div>
-<label>Apartamento<input name="apartamento" inputmode="numeric"></label>
-<label class="check"><input type="checkbox" name="semBloco"> Prédio sem bloco</label>
-<label class="check"><input type="checkbox" name="letras"> Permitir letras no bloco</label>
-<label class="check"><input type="checkbox" name="semEndereco"> Entrega sem endereço (usar referência)</label>
-<label>Endereço / referência<input name="referencia"></label>
-<label>Observação da entrega<textarea name="observacaoEntrega" rows="2"></textarea></label>
-<h3>Pagamento da compra</h3>
-<label>Estado do pagamento<select name="pagamentoInicial"><option value="NAO_INFORMADO">Não informado</option><option value="PAGO_ADIANTADO">Pago adiantado</option><option value="NAO_PAGO">Não pago</option></select></label>
-<label>Valor da compra (R$)<input name="valor" inputmode="decimal" placeholder="0,00"></label>
-<div class="actions"><button type="button" id="cancelForm" class="secondary">Cancelar</button><button class="primary" type="submit">Salvar entrega</button></div>
-</form>
-</section>
-<section id="reviewPanel" class="panel hidden"><h2>Revisar entrega</h2><div id="reviewContent" class="meta"></div><div class="actions"><button type="button" id="backReview" class="secondary">Voltar e editar</button><button type="button" id="confirmReview" class="primary">Confirmar e salvar</button></div></section>
-<section id="finishPanel" class="panel hidden"><h2>Finalizar entrega</h2><form id="finishForm">
-<label>Resultado<select name="resultadoPagamento"><option value="NAO_PAGO">Não pago</option><option value="PAGO">Pago</option></select></label>
-<label>Forma de pagamento<select name="formaPagamento"><option value="DINHEIRO">Dinheiro</option><option value="CARTAO">Cartão</option></select></label>
-<label>Caixinha (R$)<input name="caixinha" inputmode="decimal" placeholder="0,00"></label>
-<label>Observação final<textarea name="observacaoFinal" rows="2"></textarea></label>
-<div class="actions"><button type="button" id="cancelFinish" class="secondary">Cancelar</button><button class="primary">Confirmar</button></div>
-</form></section>
-<div class="listhead"><h2 id="listTitle">Entregas pendentes</h2><button id="newDelivery" class="primary">＋ Nova entrega</button></div>
-<div id="deliveryList"></div>
-<p class="foot">As entregas e os rascunhos ficam salvos neste aparelho. Quando houver internet, o aplicativo tenta sincronizar com o Firebase automaticamente. Não limpe os dados do aplicativo nem o desinstale enquanto houver entregas pendentes de sincronização.</p>
-</main><div id="toast" role="status" aria-live="polite"></div>
-<script src="./app.js"></script>
-</body></html>
+<body><div class="wrap"><header class="top"><div class="truck" aria-label="Bicicleta">🚲</div><div class="brand"><strong>MODO ENTREGADOR</strong><small>ÁREA DE ENTREGAS</small></div><button class="iconbtn" id="menu" aria-label="Menu">☰</button></header><div id="connectionStatus" class="connection-status" role="status" aria-live="polite"></div><main id="app"></main><div class="footer">Dados salvos neste aparelho • sincronização automática com Firebase quando houver internet</div></div>
+<div class="drawer" id="drawer"><div class="drawerbox"><div class="row"><b style="flex:1">MENU</b><button id="closeDrawer">✕</button></div><button data-page="home"><span class="menu-ico"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-7h6v7"/></svg></span>Início</button><button data-page="pending"><span class="menu-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Entregas Pendentes</button><button data-page="completed"><span class="menu-ico"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/><circle cx="12" cy="12" r="10"/></svg></span>Entregas Realizadas</button><button data-page="day"><span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2z"/></svg></span>Meu Dia</button><button data-page="sync"><span class="menu-ico"><svg viewBox="0 0 24 24"><path d="M4 8h15l-3-3m4 11H5l3 3"/></svg></span>Sincronização</button><button data-page="settings"><span class="menu-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 13.5v-3l-2-.7-.7-1.3.5-2-2.6-1.5-1.4 1.4h-1.6L9.8 5 7.2 6.5l.5 2L7 9.8l-2 .7v3l2 .7.7 1.3-.5 2 2.6 1.5 1.4-1.4h1.6l1.4 1.4 2.6-1.5-.5-2 .7-1.3z"/></svg></span>Configurações</button></div></div><div id="toast" class="toast hidden"></div>
+<script src="./app.js"></script></body></html>

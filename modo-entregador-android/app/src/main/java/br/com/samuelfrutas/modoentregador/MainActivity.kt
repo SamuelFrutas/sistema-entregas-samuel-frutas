@@ -232,8 +232,18 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
-        else super.onBackPressed()
+        if (!::webView.isInitialized) {
+            super.onBackPressed()
+            return
+        }
+        // O app é uma SPA: primeiro oferece o voltar à navegação interna do JavaScript.
+        webView.evaluateJavascript(
+            "(function(){return typeof window.handleNativeBack === 'function' ? window.handleNativeBack() : false;})()"
+        ) { handled ->
+            if (handled != "true") {
+                if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+            }
+        }
     }
 
     override fun onDestroy() {

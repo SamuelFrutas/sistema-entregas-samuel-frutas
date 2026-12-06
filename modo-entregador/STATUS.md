@@ -112,3 +112,15 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - **Aceite externo ainda pendente:** autenticação real no domínio de hospedagem, possível exigência de App Check para Web, permissões efetivas, reserva de IDs concorrente, importação do APK, atualizações bidirecionais e retomada após falha de rede. O código da integração está implementado, mas não é correto declarar a sincronização validada em produção sem esses testes reais.
 - **Paridade visual ainda pendente:** a interface atual do PWA está simplificada e ainda não reproduz integralmente o menu, as telas e os componentes visuais do protótipo `samuel-prototipos/entregador/index.html`. O protótipo continua sendo a referência; essa diferença precisa ser corrigida sem comprometer a sincronização nem o uso offline.
 - Nenhuma alteração foi feita em `app/`, `dashboard/` ou `firestore.rules`.
+
+
+## Etapa 4 — auditoria do padrão Android existente
+- Revisado em modo somente leitura o código nativo em `app/src/main/java/br/com/samuelfrutas/entregas/`. Nenhum arquivo de `app/` foi alterado.
+- O `MainActivity` instala App Check antes de iniciar a sincronização, usando `PlayIntegrityAppCheckProviderFactory`.
+- A classe `FirebaseSync` usa `FirebaseAuth.getInstance()`; quando não há usuário autenticado, chama `signInAnonymously()`. Portanto, o padrão de autenticação Firebase é anônimo, sem login/senha de entregador.
+- A sincronização nativa usa a coleção `entregas` e o ID numérico convertido para texto como ID do documento. Os dados e estados de pagamento confirmados no código correspondem ao mapeamento documentado acima.
+- O APK nativo gera IDs locais positivos via SQLite AUTOINCREMENT. O listener importa documentos com IDs numéricos, inclusive negativos, preservando o mesmo ID no SQLite. A estratégia do PWA de reservar IDs negativos no Firestore mantém separação dos IDs positivos gerados pelo APK.
+- O PWA já executa `signInAnonymously()` no mesmo projeto Firebase e usa a mesma coleção. Isso reproduz o mecanismo de autenticação Firebase do APK.
+- Diferença técnica importante: o APK aplica App Check com Play Integrity nativo. O navegador/PWA não pode usar esse mesmo provider Android diretamente; a proteção App Check para Web é outro mecanismo e não deve ser confundida com Play Integrity. Não alterar enforcement, provedores ou configurações do projeto Firebase sem validação.
+- Decisão de segurança para a etapa 4: preservar integralmente o APK atual e preparar o empacotamento Android do Modo Entregador de forma isolada. Não substituir nem editar o módulo `:app`, nem modificar as regras ou configurações Firebase existentes.
+- A construção e instalação do novo pacote Android ainda não foram executadas. É necessário manter a origem dos arquivos PWA, o comportamento offline e a sincronização Firestore no pacote separado; qualquer teste real de App Check/Play Integrity deverá ser feito no aparelho e sem comprometer o APK em uso.

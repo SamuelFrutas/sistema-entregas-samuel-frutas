@@ -15,7 +15,7 @@ data class EntregaLocal(
     val realizada: Boolean = false, val sincronizacao: String = "PENDENTE"
 )
 
-class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db", null, 3) {
+class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE entregas (
             id INTEGER PRIMARY KEY AUTOINCREMENT, dia TEXT NOT NULL,
@@ -32,6 +32,9 @@ class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db
             id INTEGER PRIMARY KEY,
             criado_em INTEGER NOT NULL
         )""")
+        db.execSQL("""CREATE TABLE dias_trabalhados (
+            dia TEXT PRIMARY KEY NOT NULL
+        )""")
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
@@ -42,6 +45,69 @@ class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db
         }
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE entregas ADD COLUMN observacao_entrega TEXT NOT NULL DEFAULT ''")
+        }
+        if (oldVersion < 4) {
+            db.execSQL("""CREATE TABLE IF NOT EXISTS dias_trabalhados (
+                dia TEXT PRIMARY KEY NOT NULL
+            )""")
+            // Migração conservadora: preserva os três dias mais recentes já presentes no aparelho.
+            db.execSQL("""INSERT OR IGNORE INTO dias_trabalhados(dia)
+                SELECT DISTINCT dia FROM entregas ORDER BY dia DESC LIMIT 3""")
+        }
+    }
+
+    /**
+     * Registra um dia em que o aplicativo foi efetivamente utilizado para trabalhar.
+     * Dias sem expediente não são registrados e, portanto, não entram na contagem.
+     */
+    fun registrarDiaTrabalhado(dia: String) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val values = ContentValues().apply { put("dia", dia) }
+            db.insertWithOnConflict("dias_trabalhados", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+            aplicarRetencaoInterna(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Reaplica a retenção depois de uma sincronização confirmada pelo Firebase. */
+    fun aplicarRetencaoDiasTrabalhados() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            aplicarRetencaoInterna(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun aplicarRetencaoInterna(db: SQLiteDatabase) {
+        val dias = mutableListOf<String>()
+        db.rawQuery(
+            "SELECT dia FROM dias_trabalhados ORDER BY dia DESC LIMIT 3",
+            null
+        ).use { c ->
+            while (c.moveToNext()) dias += c.getString(0)
+        }
+
+        // Com menos de três dias efetivamente trabalhados, ainda não há histórico excedente.
+        if (dias.size == 3) {
+            val primeiroDiaMantido = dias.last()
+            // Nunca remover dados que ainda aguardam envio/confirmação do Firebase.
+            db.delete(
+                "entregas",
+                "dia < ? AND sincronizacao = 'SINCRONIZADA'",
+                arrayOf(primeiroDiaMantido)
+            )
+            db.delete(
+                "dias_trabalhados",
+                "dia < ?",
+                arrayOf(primeiroDiaMantido)
+            )
         }
     }
     fun inserir(e: EntregaLocal): Long {
@@ -95,6 +161,8 @@ class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db
     fun marcarSincronizada(id: Long) {
         val v = ContentValues().apply { put("sincronizacao", "SINCRONIZADA") }
         writableDatabase.update("entregas", v, "id=?", arrayOf(id.toString()))
+        // Se o registro já ficou fora dos três dias trabalhados, só agora pode ser removido.
+        aplicarRetencaoDiasTrabalhados()
     }
 
     fun marcarSincronizacaoPendente(id: Long) {
@@ -178,6 +246,7 @@ class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db
             v.put("id", e.id)
             writableDatabase.insertOrThrow("entregas", null, v)
         }
+        aplicarRetencaoDiasTrabalhados()
     }
 
 

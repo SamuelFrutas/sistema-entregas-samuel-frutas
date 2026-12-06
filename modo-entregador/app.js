@@ -1,3 +1,4 @@
+import { connectFirebase, sendDelivery } from "./firebase-sync.js";
 (()=>{"use strict";
 const DB_NAME="modo-entregador-local",DB_VERSION=2,STORE="entregas",META="meta";
 let db,view="pending",editing=null,finishing=null,draftTimer=null,searchQuery="",reorderMode=false,reviewPending=null;
@@ -38,17 +39,54 @@ async function render(){
  const reorder=$("#toggleReorder");if(reorder)reorder.onclick=()=>{reorderMode=!reorderMode;render()};
 }
 $("#deliveryForm").addEventListener("input",scheduleDraft);$("#deliveryForm").addEventListener("change",scheduleDraft);
-async function saveReviewedDelivery(){if(!reviewPending)return;try{await put(reviewPending);await metaDelete("deliveryDraft");reviewPending=null;editing=null;$("#draftStatus").textContent="";$("#deliveryForm").reset();$("#formPanel").classList.add("hidden");$("#reviewPanel").classList.add("hidden");syncAddressControls();await render();toast("Entrega salva neste aparelho.")}catch(e){toast("Falha ao salvar: "+e.message)}}
+async function saveReviewedDelivery(){if(!reviewPending)return;try{await put(reviewPending);await metaDelete("deliveryDraft");reviewPending=null;editing=null;$("#draftStatus").textContent="";$("#deliveryForm").reset();$("#formPanel").classList.add("hidden");$("#reviewPanel").classList.add("hidden");syncAddressControls();await render();syncPending();toast("Entrega salva neste aparelho.")}catch(e){toast("Falha ao salvar: "+e.message)}}
 $("#deliveryForm").addEventListener("submit",async ev=>{ev.preventDefault();try{const data=parseForm(ev.currentTarget),old=editing?await get(editing):null;reviewPending={...(old||{}),...data,localId:old?.localId||crypto.randomUUID(),firestoreId:old?.firestoreId??null,realizada:old?.realizada??false,resultadoPagamento:old?.resultadoPagamento||"",formaPagamento:old?.formaPagamento||"",caixinha:old?.caixinha||0,observacaoFinal:old?.observacaoFinal||"",sincronizacao:"PENDENTE",criadoEm:old?.criadoEm||new Date().toISOString(),atualizadoEm:new Date().toISOString(),dataEntrega:old?.dataEntrega||today()};const place=data.semEndereco?data.referencia:[data.predio,data.semBloco?"":data.bloco,data.apartamento].filter(Boolean).join(" · ");$("#reviewContent").innerHTML="<p><b>Endereço:</b> "+esc(place)+"</p><p><b>Observação:</b> "+esc(data.observacaoEntrega||"Nenhuma")+"</p><p><b>Pagamento:</b> "+esc(data.pagamentoInicial)+"</p><p><b>Valor:</b> "+money(data.valor)+"</p>";$("#formPanel").classList.add("hidden");$("#reviewPanel").classList.remove("hidden")}catch(e){toast(e.message)}});
 $("#confirmReview").addEventListener("click",saveReviewedDelivery);
 $("#backReview").addEventListener("click",()=>{$("#reviewPanel").classList.add("hidden");$("#formPanel").classList.remove("hidden");reviewPending=null});
-$("#finishForm").addEventListener("submit",async ev=>{ev.preventDefault();try{const f=ev.currentTarget,d=Object.fromEntries(new FormData(f)),caixinha=cents(d.caixinha);if(String(d.caixinha||"").trim()&&caixinha===null)throw Error("Confira o valor da caixinha.");const e=await get(finishing);if(!e)return;e.realizada=true;e.resultadoPagamento=d.resultadoPagamento;e.formaPagamento=d.resultadoPagamento==="PAGO"?d.formaPagamento:"";e.caixinha=d.resultadoPagamento==="PAGO"?(caixinha||0):0;e.observacaoFinal=String(d.observacaoFinal||"").trim();e.dataConclusao=today();e.atualizadoEm=new Date().toISOString();e.sincronizacao="PENDENTE";await put(e);finishing=null;$("#finishPanel").classList.add("hidden");await render();toast("Entrega finalizada e salva.")}catch(e){toast(e.message)}});
+$("#finishForm").addEventListener("submit",async ev=>{ev.preventDefault();try{const f=ev.currentTarget,d=Object.fromEntries(new FormData(f)),caixinha=cents(d.caixinha);if(String(d.caixinha||"").trim()&&caixinha===null)throw Error("Confira o valor da caixinha.");const e=await get(finishing);if(!e)return;e.realizada=true;e.resultadoPagamento=d.resultadoPagamento;e.formaPagamento=d.resultadoPagamento==="PAGO"?d.formaPagamento:"";e.caixinha=d.resultadoPagamento==="PAGO"?(caixinha||0):0;e.observacaoFinal=String(d.observacaoFinal||"").trim();e.dataConclusao=today();e.atualizadoEm=new Date().toISOString();e.sincronizacao="PENDENTE";await put(e);finishing=null;syncPending();$("#finishPanel").classList.add("hidden");await render();toast("Entrega finalizada e salva.")}catch(e){toast(e.message)}});
 $("#newDelivery").onclick=openNew;$("#cancelForm").onclick=formReset;$("#cancelFinish").onclick=()=>{$("#finishPanel").classList.add("hidden");finishing=null};document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));formReset();$("#finishPanel").classList.add("hidden");$("#reviewPanel").classList.add("hidden");render()});
 $("#deliveryList").addEventListener("click",async ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const id=b.dataset.id,act=b.dataset.act;if(act==="edit")edit(id);if(act==="finish")finish(id);if(act==="details"){const e=await get(id);toast("Observação final: "+(e.observacaoFinal||"Nenhuma"))}if(act==="up"||act==="down"){const items=await all(),pending=items.filter(x=>!x.realizada).sort((a,b)=>(a.ordem||0)-(b.ordem||0)||a.criadoEm.localeCompare(b.criadoEm)),i=pending.findIndex(x=>x.localId===id),j=i+(act==="up"?-1:1);if(i<0||j<0||j>=pending.length)return;[pending[i],pending[j]]=[pending[j],pending[i]];for(let n=0;n<pending.length;n++){pending[n].ordem=n+1;await put(pending[n])}await render()}});
 const addressForm=$("#deliveryForm");function syncAddressControls(){const off=addressForm.elements.semEndereco.checked,noBlock=addressForm.elements.semBloco.checked;for(const name of ["predio","apartamento"])addressForm.elements[name].disabled=off;addressForm.elements.semBloco.disabled=off;addressForm.elements.letras.disabled=off;addressForm.elements.bloco.disabled=off||noBlock;addressForm.elements.bloco.inputMode=addressForm.elements.letras.checked?"text":"numeric";addressForm.elements.referencia.required=off}addressForm.elements.semEndereco.addEventListener("change",syncAddressControls);addressForm.elements.letras.addEventListener("change",syncAddressControls);addressForm.elements.semBloco.addEventListener("change",()=>{if(addressForm.elements.semBloco.checked)addressForm.elements.bloco.value="";syncAddressControls()});
 async function storageProtection(){try{if(navigator.storage?.persist){const already=await navigator.storage.persisted();const granted=already||await navigator.storage.persist();$("#storageStatus").textContent=granted?"Armazenamento protegido contra limpeza automática":"Armazenamento local ativo (proteção extra não concedida)"}else $("#storageStatus").textContent="Armazenamento local ativo; proteção persistente indisponível neste navegador";if(navigator.storage?.estimate){const e=await navigator.storage.estimate();const used=e.usage||0;$("#storageUsage").textContent="Uso local: "+(used/1048576).toFixed(1)+" MB"}}catch(e){$("#storageStatus").textContent="Armazenamento local ativo; não foi possível confirmar proteção extra"}}
+async function receiveRemote(remote){
+ const items=await all();
+ const existing=items.find(x=>x.firestoreId===remote.firestoreId||x.localId===remote.localId);
+ if(existing){
+  if(existing.sincronizacao==="PENDENTE")return;
+  await put({...existing,...remote,localId:existing.localId,sincronizacao:"SINCRONIZADA"});
+ }else await put(remote);
+ await render();
+}
+let syncBusy=false;
+async function syncPending(){
+ if(syncBusy||!navigator.onLine)return;
+ syncBusy=true;
+ try{
+  const items=await all();
+  for(const item of items){
+   if(item.sincronizacao!=="PENDENTE")continue;
+   try{
+    const firestoreId=await sendDelivery(item);
+    item.firestoreId=firestoreId;
+    item.sincronizacao="SINCRONIZADA";
+    item.atualizadoEm=new Date().toISOString();
+    await put(item);
+    $("#firebaseStatus").textContent="Entregas sincronizadas";
+   }catch(e){
+    $("#firebaseStatus").textContent="Aguardando sincronização: "+(e.message||"erro").slice(0,90);
+    break;
+   }
+  }
+ }finally{syncBusy=false}
+}
+async function startCloudSync(){
+ try{
+  await connectFirebase({onRemote:receiveRemote,onStatus:msg=>{$("#firebaseStatus").textContent=msg}});
+  await syncPending();
+ }catch(e){console.warn("Firebase:",e)}
+}
 function network(){const online=navigator.onLine;$("#network").textContent=online?"● Online":"● Offline";$("#network").style.color=online?"var(--green)":"#ff8888"}
-window.addEventListener("online",network);window.addEventListener("offline",network);
+window.addEventListener("online",()=>{network();startCloudSync()});window.addEventListener("offline",network);
 window.addEventListener("beforeunload",()=>{if($("#formPanel")&&!$("#formPanel").classList.contains("hidden"))scheduleDraft()});
-(async()=>{try{if(!("indexedDB"in window))throw Error("IndexedDB não disponível");db=await openDB();await storageProtection();await restoreDraft();await render();network();if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Service worker:",e))}catch(e){toast("Não foi possível abrir o banco local: "+e.message);console.error(e)}})();
+(async()=>{try{if(!("indexedDB"in window))throw Error("IndexedDB não disponível");db=await openDB();await storageProtection();await restoreDraft();await render();network();startCloudSync();if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Service worker:",e))}catch(e){toast("Não foi possível abrir o banco local: "+e.message);console.error(e)}})();
 })();

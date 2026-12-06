@@ -135,6 +135,28 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun saveOne(json: String, callbackId: String) {
+            executor.execute {
+                try {
+                    val item = org.json.JSONObject(json)
+                    val localId = item.optString("localId").takeIf { it.isNotBlank() }
+                        ?: throw IllegalArgumentException("Entrega sem identificador local.")
+                    item.put("localId", localId)
+                    val values = ContentValues().apply {
+                        put("local_id", localId)
+                        put("payload", item.toString())
+                        put("updated_at", System.currentTimeMillis())
+                    }
+                    helper.writableDatabase.insertWithOnConflict("entregas", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                    respond(callbackId, "true")
+                } catch (error: Exception) {
+                    Log.e("ModoEntregador", "Falha ao atualizar entrega no SQLite", error)
+                    respond(callbackId, null, error.message ?: "Falha ao atualizar entrega")
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun saveAll(json: String, callbackId: String) {
             executor.execute {
                 try {

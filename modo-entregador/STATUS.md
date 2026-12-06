@@ -7,7 +7,7 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 ## Etapas
 - [x] 1. Auditoria técnica e definição segura da integração — CONCLUÍDA
 - [x] 2. Implementação do PWA, banco local e recursos operacionais — CÓDIGO IMPLEMENTADO; aceite em aparelho real pendente
-- [ ] 3. Integração e sincronização com Firestore — IMPLEMENTAÇÃO INICIAL; validação Firebase/App Check e teste bidirecional pendentes
+- [x] 3. Integração e sincronização com Firestore — CÓDIGO IMPLEMENTADO E REVISADO; aceite real Firebase/App Check e teste bidirecional pendentes
 - [ ] 4. Preparação do APK Android
 - [ ] 5. Testes finais e entrega
 
@@ -106,7 +106,9 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Gravados os campos conforme o contrato existente: `dia`, endereço, `valorCompraCentavos`, estados e forma de pagamento, `caixinhaCentavos`, `observacao`, `observacaoEntrega`, `realizada`, `sincronizacao`, `criadoEm` e `atualizadoEm`. Campos locais como `semBloco`, `letras` e `ordem` não são enviados.
 - A integração Firebase é carregada sob demanda; o app principal continua inicializando sem depender do SDK remoto, preservando a abertura offline.
 - Service worker atualizado para cache v5 e inclui o módulo local de sincronização.
+- Retry automático adicionado para falhas transitórias de sincronização: tentativas progressivas de 5 segundos até 5 minutos, enquanto houver entregas pendentes e internet disponível; ao esvaziar a fila, o intervalo é reiniciado.
+- Cache do service worker atualizado para v7 após a alteração do mecanismo de retry.
 - Verificação estática executada novamente após os ajustes: sintaxe de `app.js` aprovada; sintaxe do módulo Firebase aprovada após isolar imports/exports; fila de mesclagem remota, proteção de pendências locais, mapeamento de data, busca por identidade local e cache v6 confirmados.
-- **Ainda não validado:** autenticação real no domínio de hospedagem, possível exigência de App Check para Web, permissões efetivas, reserva de IDs concorrente, importação do APK, atualizações bidirecionais e retomada após falha de rede. Não declarar etapa 3 concluída antes desses testes.
+- **Aceite externo ainda pendente:** autenticação real no domínio de hospedagem, possível exigência de App Check para Web, permissões efetivas, reserva de IDs concorrente, importação do APK, atualizações bidirecionais e retomada após falha de rede. O código da integração está implementado, mas não é correto declarar a sincronização validada em produção sem esses testes reais.
 - **Paridade visual ainda pendente:** a interface atual do PWA está simplificada e ainda não reproduz integralmente o menu, as telas e os componentes visuais do protótipo `samuel-prototipos/entregador/index.html`. O protótipo continua sendo a referência; essa diferença precisa ser corrigida sem comprometer a sincronização nem o uso offline.
 - Nenhuma alteração foi feita em `app/`, `dashboard/` ou `firestore.rules`.

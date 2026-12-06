@@ -47,14 +47,18 @@ $("#newDelivery").onclick=openNew;$("#cancelForm").onclick=formReset;$("#cancelF
 $("#deliveryList").addEventListener("click",async ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const id=b.dataset.id,act=b.dataset.act;if(act==="edit")edit(id);if(act==="finish")finish(id);if(act==="details"){const e=await get(id);toast("Observação final: "+(e.observacaoFinal||"Nenhuma"))}if(act==="up"||act==="down"){const items=await all(),pending=items.filter(x=>!x.realizada).sort((a,b)=>(a.ordem||0)-(b.ordem||0)||a.criadoEm.localeCompare(b.criadoEm)),i=pending.findIndex(x=>x.localId===id),j=i+(act==="up"?-1:1);if(i<0||j<0||j>=pending.length)return;[pending[i],pending[j]]=[pending[j],pending[i]];for(let n=0;n<pending.length;n++){pending[n].ordem=n+1;await put(pending[n])}await render()}});
 const addressForm=$("#deliveryForm");function syncAddressControls(){const off=addressForm.elements.semEndereco.checked,noBlock=addressForm.elements.semBloco.checked;for(const name of ["predio","apartamento"])addressForm.elements[name].disabled=off;addressForm.elements.semBloco.disabled=off;addressForm.elements.letras.disabled=off;addressForm.elements.bloco.disabled=off||noBlock;addressForm.elements.bloco.inputMode=addressForm.elements.letras.checked?"text":"numeric";addressForm.elements.referencia.required=off}addressForm.elements.semEndereco.addEventListener("change",syncAddressControls);addressForm.elements.letras.addEventListener("change",syncAddressControls);addressForm.elements.semBloco.addEventListener("change",()=>{if(addressForm.elements.semBloco.checked)addressForm.elements.bloco.value="";syncAddressControls()});
 async function storageProtection(){try{if(navigator.storage?.persist){const already=await navigator.storage.persisted();const granted=already||await navigator.storage.persist();$("#storageStatus").textContent=granted?"Armazenamento protegido contra limpeza automática":"Armazenamento local ativo (proteção extra não concedida)"}else $("#storageStatus").textContent="Armazenamento local ativo; proteção persistente indisponível neste navegador";if(navigator.storage?.estimate){const e=await navigator.storage.estimate();const used=e.usage||0;$("#storageUsage").textContent="Uso local: "+(used/1048576).toFixed(1)+" MB"}}catch(e){$("#storageStatus").textContent="Armazenamento local ativo; não foi possível confirmar proteção extra"}}
-async function receiveRemote(remote){
- const items=await all();
- const existing=items.find(x=>x.firestoreId===remote.firestoreId||x.localId===remote.localId);
- if(existing){
-  if(existing.sincronizacao==="PENDENTE")return;
-  await put({...existing,...remote,localId:existing.localId,sincronizacao:"SINCRONIZADA"});
- }else await put(remote);
- await render();
+let remoteQueue=Promise.resolve();
+function receiveRemote(remote){
+ remoteQueue=remoteQueue.then(async()=>{
+  const items=await all();
+  const existing=items.find(x=>x.firestoreId===remote.firestoreId||x.localId===remote.localId);
+  if(existing){
+   // A alteração local pendente sempre vence até ser confirmada na nuvem.
+   if(existing.sincronizacao==="PENDENTE")return;
+   await put({...existing,...remote,localId:existing.localId,sincronizacao:"SINCRONIZADA"});
+  }else await put(remote);
+  await render();
+ }).catch(error=>{console.error("Falha ao aplicar entrega remota:",error);$("#firebaseStatus").textContent="Falha ao atualizar dados recebidos";});
 }
 let syncBusy=false;
 let cloudModulePromise;

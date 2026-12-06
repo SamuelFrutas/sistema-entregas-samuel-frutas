@@ -241,7 +241,9 @@ class MainActivity : Activity() {
             "(function(){return typeof window.handleNativeBack === 'function' ? window.handleNativeBack() : false;})()"
         ) { handled ->
             if (handled != "true") {
-                if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+                // A navegação é controlada pela SPA. Não use o histórico do WebView,
+                // pois ele pode conter navegações técnicas do carregamento/cache.
+                super.onBackPressed()
             }
         }
     }

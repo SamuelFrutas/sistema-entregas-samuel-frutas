@@ -50,7 +50,7 @@ class MainActivity : Activity() {
             nativeStorage = NativeStorageBridge()
             addJavascriptInterface(NativeAppCheckBridge(), "NativeAppCheck")
             addJavascriptInterface(NativeWhatsAppBridge(), "NativeWhatsApp")
-            addJavascriptInterface(NativeStorageBridge(), "NativeStorage")
+            addJavascriptInterface(nativeStorage, "NativeStorage")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)

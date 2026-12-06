@@ -28,3 +28,24 @@ dependencies {
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("androidx.webkit:webkit:1.12.1")
 }
+
+import java.util.Base64
+
+// Reaproveita o ícone original do aplicativo nativo, armazenado no repositório em quatro partes.
+val generateLauncherIcon by tasks.registering {
+    val iconParts = (1..4).map { rootProject.projectDir.parentFile.resolve("app/icon_data_${it}.txt") }
+    val outputIcon = project.layout.projectDirectory.file("src/main/res/drawable-nodpi/ic_launcher.jpg")
+    inputs.files(iconParts)
+    outputs.file(outputIcon)
+    doLast {
+        val encoded = iconParts.joinToString("") { it.readText().filterNot(Char::isWhitespace) }
+        val bytes = Base64.getDecoder().decode(encoded)
+        val target = outputIcon.asFile
+        target.parentFile.mkdirs()
+        target.writeBytes(bytes)
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(generateLauncherIcon)
+}

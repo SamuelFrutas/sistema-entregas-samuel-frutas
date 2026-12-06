@@ -135,3 +135,14 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Adicionado README com instruções e limitações.
 - **Limitação crítica mantida explícita:** o wrapper ainda não integra o token App Check Play Integrity nativo ao Firebase Web dentro do WebView. Autenticação anônima não substitui App Check. Não alteramos configuração Firebase, enforcement, regras nem o APK existente. A sincronização só poderá ser considerada pronta após validar essa proteção e os testes reais.
 - Build, instalação em aparelho, funcionamento offline, IndexedDB e sincronização ainda não foram testados. Esta etapa é uma preparação de código, não um APK validado.
+
+
+### Etapa 4 — App Check nativo integrado no código
+- O novo wrapper Android agora inicializa o Firebase Android e instala `PlayIntegrityAppCheckProviderFactory` antes de carregar a aplicação WebView.
+- Implementada ponte JavaScript restrita ao WebView empacotado: o Android obtém `FirebaseAppCheck.getAppCheckToken(false)` e devolve token + validade ao código web.
+- O módulo Firebase Web usa `CustomProvider` somente quando a ponte nativa está presente. O PWA aberto no navegador mantém o fluxo web atual.
+- Adicionados Firebase BoM e dependência `firebase-appcheck-playintegrity`, plugin Google Services e documentação de configuração.
+- A cópia empacotada de `firebase-sync.js` foi atualizada e conferida byte a byte com a origem.
+- Verificação estática: sintaxe JS PASS; dependência Play Integrity presente; instalação nativa e ponte de token presentes; pacote Android separado preservado.
+- **Bloqueio externo para build/aceitação:** falta registrar no Firebase um novo app Android com pacote `br.com.samuelfrutas.modoentregador` e colocar o respectivo `google-services.json` em `modo-entregador-android/app/google-services.json`. O JSON do APK atual não serve, pois identifica outro package name. Depois disso, ainda será necessário cadastrar o SHA-256 do certificado de assinatura no App Check e executar build + teste real. Nenhum acesso ao Firebase Console foi feito e nenhum enforcement foi alterado.
+- Portanto, a etapa 4 está preparada no código, mas não pode ser declarada concluída/validada até receber o arquivo de configuração do novo app e concluir o build/teste Android.

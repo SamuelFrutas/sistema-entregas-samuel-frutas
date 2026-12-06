@@ -2,6 +2,7 @@ package br.com.samuelfrutas.modoentregador
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.webkit.WebChromeClient
@@ -43,6 +44,7 @@ class MainActivity : Activity() {
             settings.javaScriptCanOpenWindowsAutomatically = false
             webChromeClient = WebChromeClient()
             addJavascriptInterface(NativeAppCheckBridge(), "NativeAppCheck")
+            addJavascriptInterface(NativeWhatsAppBridge(), "NativeWhatsApp")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)
@@ -79,6 +81,22 @@ class MainActivity : Activity() {
         }
     }
 
+
+
+    private inner class NativeWhatsAppBridge {
+        @JavascriptInterface
+        fun openWhatsApp(phone: String) {
+            val digits = phone.filter { it.isDigit() }
+            if (digits.length < 12 || digits.length > 13) return
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")))
+                } catch (error: Exception) {
+                    Log.e("ModoEntregador", "Não foi possível abrir o WhatsApp", error)
+                }
+            }
+        }
+    }
 
     private inner class NativeAppCheckBridge {
         @JavascriptInterface

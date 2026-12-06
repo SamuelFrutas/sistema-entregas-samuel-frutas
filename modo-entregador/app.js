@@ -12,8 +12,29 @@ const DB_NAME="modo-entregador-local",DB_VERSION=2,STORE="entregas";
 let db,saveQueue=Promise.resolve(),syncBusy=false,syncRetryTimer=null,syncRetryAttempt=0,cloudModulePromise,firebaseConnected=false;
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:"localId"});s.createIndex("realizada","realizada");s.createIndex("criadoEm","criadoEm")}if(!d.objectStoreNames.contains("meta"))d.createObjectStore("meta",{keyPath:"key"})};r.onsuccess=()=>{db=r.result;db.onversionchange=()=>db.close();resolve(db)};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error("Feche outras abas do aplicativo para atualizar o banco."))})}
 function readAll(){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readonly"),r=t.objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);t.onerror=()=>reject(t.error)})}
-function persistItems(){saveQueue=saveQueue.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{if(!db){reject(new Error("Banco local ainda não foi aberto."));return}const t=db.transaction(STORE,"readwrite"),s=t.objectStore(STORE);items.forEach((e,i)=>{if(!e.localId)e.localId=crypto.randomUUID();if(!e.dataEntrega)e.dataEntrega=e.dia||today();e.sincronizacao=e.sync==="SINCRONIZADA"?"SINCRONIZADA":"PENDENTE";if(!e.criadoEm)e.criadoEm=new Date().toISOString();e.atualizadoEm=new Date().toISOString();s.put(e)});t.oncomplete=resolve;t.onerror=()=>reject(t.error||new Error("Falha ao gravar no banco local."));t.onabort=()=>reject(t.error||new Error("Gravação local cancelada."))}));return saveQueue}
-async function load(){await openDB();const records=await readAll();items=records.map((r,i)=>{const remoteId=Number(r.firestoreId||r.id);const id=Number.isSafeInteger(remoteId)&&remoteId!==0?remoteId:-(Date.now()*1000+i+1);return {...r,id,localId:r.localId||("migrado:"+id),dia:r.dia||r.dataEntrega||today(),sync:r.sync||r.sincronizacao||"PENDENTE",firestoreId:r.firestoreId||null}})}
+function persistItems(){
+ saveQueue=saveQueue.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
+  if(!db&&!window.NativeStorage){reject(new Error("Banco local ainda não foi aberto."));return}
+  items.forEach((e,i)=>{if(!e.localId)e.localId=(crypto.randomUUID?crypto.randomUUID():"local-"+Date.now()+"-"+i);if(!e.dataEntrega)e.dataEntrega=e.dia||today();e.sincronizacao=e.sync==="SINCRONIZADA"?"SINCRONIZADA":"PENDENTE";if(!e.criadoEm)e.criadoEm=new Date().toISOString();e.atualizadoEm=new Date().toISOString()});
+  if(window.NativeStorage?.saveAll){try{if(!window.NativeStorage.saveAll(JSON.stringify(items)))throw new Error("SQLite recusou a gravação.");resolve()}catch(error){reject(error)}return}
+  const t=db.transaction(STORE,"readwrite"),s=t.objectStore(STORE);items.forEach(e=>s.put(e));
+  t.oncomplete=resolve;t.onerror=()=>reject(t.error||new Error("Falha ao gravar no banco local."));t.onabort=()=>reject(t.error||new Error("Gravação local cancelada."));
+ }));
+ return saveQueue
+}
+async function load(){
+ if(window.NativeStorage?.loadAll){
+  let nativeRecords=[];try{nativeRecords=JSON.parse(window.NativeStorage.loadAll()||"[]")}catch(error){throw new Error("Não foi possível ler o SQLite: "+error.message)}
+  if(!Array.isArray(nativeRecords))throw new Error("Resposta inválida do SQLite.");
+  if(nativeRecords.length){items=nativeRecords;return}
+  // Migração única e sem apagar a origem: importa registros antigos do IndexedDB
+  // somente quando o SQLite ainda está vazio.
+  await openDB();const legacy=await readAll();
+  if(legacy.length){items=legacy;await persistItems();return}
+  items=[];return
+ }
+ await openDB();const records=await readAll();items=records.map((r,i)=>{const remoteId=Number(r.firestoreId||r.id);const id=Number.isSafeInteger(remoteId)&&remoteId!==0?remoteId:-(Date.now()*1000+i+1);return {...r,id,localId:r.localId||("migrado:"+id),dia:r.dia||r.dataEntrega||today(),sync:r.sync||r.sincronizacao||"PENDENTE",firestoreId:r.firestoreId||null}})
+}
 function nextLocalId(){return -1-Math.max(0,...items.filter(e=>Number(e.id)<0).map(e=>Math.abs(Number(e.id))))}
 function save(){updateConnectionStatus();persistItems().then(()=>syncPending()).catch(e=>{console.error("Persistência local:",e);toast("Não foi possível salvar no aparelho.")})}
 

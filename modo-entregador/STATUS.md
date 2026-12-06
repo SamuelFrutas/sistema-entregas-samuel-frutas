@@ -7,7 +7,7 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 ## Etapas
 - [x] 1. Auditoria técnica e definição segura da integração — CONCLUÍDA
 - [x] 2. Implementação do PWA, banco local e recursos operacionais — CÓDIGO IMPLEMENTADO; aceite em aparelho real pendente
-- [ ] 3. Integração e sincronização com Firestore
+- [ ] 3. Integração e sincronização com Firestore — IMPLEMENTAÇÃO INICIAL; validação Firebase/App Check e teste bidirecional pendentes
 - [ ] 4. Preparação do APK Android
 - [ ] 5. Testes finais e entrega
 
@@ -89,3 +89,18 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Verificação estática realizada: sintaxe JavaScript aprovada por compilação; presença dos elementos de revisão, status de armazenamento e recuperação de rascunho confirmada.
 - Não foi possível executar teste real de navegador Android, instalação, modo avião, encerramento forçado ou reinício do aparelho neste ambiente. Esses testes de aceite ainda precisam ser realizados no dispositivo antes de declarar a etapa 2 validada em produção.
 - Recursos do protótipo não incluídos nesta etapa: menu expandido, tela informativa de sincronização, configuração do WhatsApp e palavra diária. A sincronização real permanece na etapa 3; nenhuma informação demonstrativa do protótipo foi importada.
+
+
+## Etapa 3 — implementação inicial
+- Criado `firebase-sync.js` com Firebase Web SDK modular (Firebase 11.10.0), usando o mesmo projeto e configuração pública do Web App já utilizado pelo Dashboard.
+- Autenticação anônima iniciada pelo PWA, compatível com a condição `deliveryApp()` das regras atuais. Nenhuma regra foi alterada.
+- Sincronização local-first: registros locais com estado `PENDENTE` são enviados quando há conexão; só passam para `SINCRONIZADA` após confirmação da transação Firestore.
+- Documentos novos recebem ID numérico negativo reservado por transação no próprio documento da coleção `entregas`, sem depender do documento restrito `configuracoes/entregador`. Colisões são detectadas e tentadas novamente.
+- Documentos existentes atualizados pelo PWA reutilizam o `firestoreId` já associado.
+- Listener em tempo real recebe alterações do APK/Dashboard e importa documentos numéricos para o IndexedDB, preservando registros locais que ainda estejam pendentes.
+- Gravados os campos conforme o contrato existente: `dia`, endereço, `valorCompraCentavos`, estados e forma de pagamento, `caixinhaCentavos`, `observacao`, `observacaoEntrega`, `realizada`, `sincronizacao`, `criadoEm` e `atualizadoEm`. Campos locais como `semBloco`, `letras` e `ordem` não são enviados.
+- A integração Firebase é carregada sob demanda; o app principal continua inicializando sem depender do SDK remoto, preservando a abertura offline.
+- Service worker atualizado para cache v5 e inclui o módulo local de sincronização.
+- Verificação estática executada: sintaxe do app aprovada; estrutura do módulo, autenticação anônima, transação de reserva, identidade local, status visual e cache confirmados.
+- **Ainda não validado:** autenticação real no domínio de hospedagem, possível exigência de App Check para Web, permissões efetivas, reserva de IDs concorrente, importação do APK, atualizações bidirecionais e retomada após falha de rede. Não declarar etapa 3 concluída antes desses testes.
+- Nenhuma alteração foi feita em `app/`, `dashboard/` ou `firestore.rules`.

@@ -1,3 +1,4 @@
+import java.util.Base64
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -38,7 +39,7 @@ val generateLauncherIcon by tasks.registering {
     outputs.file(outputIcon)
     doLast {
         val encoded = iconParts.joinToString("") { it.readText().filterNot(Char::isWhitespace) }
-        val bytes = java.util.Base64.getDecoder().decode(encoded)
+        val bytes = Base64.getDecoder().decode(encoded)
         val target = outputIcon.asFile
         target.parentFile.mkdirs()
         target.writeBytes(bytes)

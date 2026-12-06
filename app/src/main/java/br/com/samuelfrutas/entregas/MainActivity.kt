@@ -44,9 +44,6 @@ class MainActivity : Activity() {
             PlayIntegrityAppCheckProviderFactory.getInstance()
         )
         db = EntregaDbHelper(this)
-        // Cada data em que o entregador abre o app conta como dia efetivamente trabalhado.
-        // Dias sem expediente não são registrados e não consomem a retenção de três dias.
-        db.registrarDiaTrabalhado(today)
         firebaseSync = FirebaseSync(db)
         firebaseSync.startRealtimeSync()
         home()
@@ -525,6 +522,8 @@ class MainActivity : Activity() {
         row.addView(btn("EDITAR") { paymentStep() },
             LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
         row.addView(primary("✓  SALVAR ENTREGA") {
+                // Registra o dia somente quando há uma ação real de trabalho.
+                db.registrarDiaTrabalhado(today)
                 val id = db.inserir(e)
                 firebaseSync.sync(e.copy(id = id))
                 confirmation()
@@ -918,6 +917,8 @@ class MainActivity : Activity() {
             val form = if (result == "PAGO") if (cash.isChecked) "DINHEIRO" else "CARTAO" else ""
             val tipCents = moneyToCents(tip.text.toString()) ?: 0
             val observation = obs.text.toString()
+            // Confirmar uma entrega também caracteriza dia efetivamente trabalhado.
+            db.registrarDiaTrabalhado(today)
             db.atualizarFinal(e.id, result, form, tipCents, observation)
             firebaseSync.sync(e.copy(
                 resultadoPagamento = result,

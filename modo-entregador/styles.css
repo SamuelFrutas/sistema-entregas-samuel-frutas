@@ -233,3 +233,18 @@
 
 /* Mobile/WebView touch reliability */
 button,a,[data-action],[data-page]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+/* Painel de diagnóstico temporário para identificar travamentos no Android */
+#srDiagFab{position:fixed;right:12px;bottom:12px;z-index:9998;background:#ffd166;color:#171717;border:2px solid #7a5a00;border-radius:999px;padding:10px 14px;font-size:12px;box-shadow:0 3px 14px #0009}
+.srdiag-panel{display:none;position:fixed;inset:0;z-index:10000;background:#06131e;color:#f5f8fa;padding:16px;overflow:auto;font:14px system-ui,sans-serif}
+.srdiag-panel.open{display:block}
+.srdiag-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-16px;background:#06131e;padding:8px 0;border-bottom:1px solid #416071}
+.srdiag-head b{font-size:15px}
+.srdiag-panel p{line-height:1.45;color:#d5e3eb}
+.srdiag-actions{display:flex;gap:8px;flex-wrap:wrap}
+.srdiag-actions button,.srdiag-head button{background:#16405a;color:white;border:1px solid #56829a;border-radius:9px;padding:10px;font-size:12px}
+.srdiag-meta{margin:12px 0;color:#9fd9ff;font-size:12px}
+.srdiag-list article{background:#102a3b;border:1px solid #36576b;border-radius:9px;padding:10px;margin:9px 0;overflow-wrap:anywhere}
+.srdiag-list article small{display:block;color:#9fd9ff;margin-bottom:5px}
+.srdiag-list article b{display:block;color:#fff}
+.srdiag-list pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#ffcf91;font-size:11px}

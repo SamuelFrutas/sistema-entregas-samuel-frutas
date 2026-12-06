@@ -156,6 +156,7 @@ class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db
             put("sincronizacao", "SINCRONIZADA")
         }
         writableDatabase.update("entregas", v, "id=?", arrayOf(e.id.toString()))
+        aplicarRetencaoDiasTrabalhados()
     }
 
     fun marcarSincronizada(id: Long) {

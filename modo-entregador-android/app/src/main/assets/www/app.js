@@ -12,11 +12,14 @@ const DB_NAME="modo-entregador-local",DB_VERSION=2,STORE="entregas";
 let db,saveQueue=Promise.resolve(),syncBusy=false,syncRetryTimer=null,syncRetryAttempt=0,cloudModulePromise,firebaseConnected=false;
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:"localId"});s.createIndex("realizada","realizada");s.createIndex("criadoEm","criadoEm")}if(!d.objectStoreNames.contains("meta"))d.createObjectStore("meta",{keyPath:"key"})};r.onsuccess=()=>{db=r.result;db.onversionchange=()=>db.close();resolve(db)};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error("Feche outras abas do aplicativo para atualizar o banco."))})}
 function readAll(){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,"readonly"),r=t.objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);t.onerror=()=>reject(t.error)})}
+let nativeStorageCallId=0;const nativeStorageCalls=new Map();
+window.__nativeStorageResolve=(id,value,error)=>{const pending=nativeStorageCalls.get(id);if(!pending)return;nativeStorageCalls.delete(id);if(error)pending.reject(new Error(error));else pending.resolve(value)};
+function nativeStorageCall(method,payload){return new Promise((resolve,reject)=>{if(!window.NativeStorage?.[method]){reject(new Error("Armazenamento nativo indisponível."));return}const id="db-"+(++nativeStorageCallId)+"-"+Date.now();nativeStorageCalls.set(id,{resolve,reject});try{if(method==="saveAll")window.NativeStorage.saveAll(payload,id);else window.NativeStorage.loadAll(id)}catch(error){nativeStorageCalls.delete(id);reject(error)}})}
 function persistItems(){
  saveQueue=saveQueue.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
   if(!db&&!window.NativeStorage){reject(new Error("Banco local ainda não foi aberto."));return}
   items.forEach((e,i)=>{if(!e.localId)e.localId=(crypto.randomUUID?crypto.randomUUID():"local-"+Date.now()+"-"+i);if(!e.dataEntrega)e.dataEntrega=e.dia||today();e.sincronizacao=e.sync==="SINCRONIZADA"?"SINCRONIZADA":"PENDENTE";if(!e.criadoEm)e.criadoEm=new Date().toISOString();e.atualizadoEm=new Date().toISOString()});
-  if(window.NativeStorage?.saveAll){try{if(!window.NativeStorage.saveAll(JSON.stringify(items)))throw new Error("SQLite recusou a gravação.");resolve()}catch(error){reject(error)}return}
+  if(window.NativeStorage?.saveAll){nativeStorageCall("saveAll",JSON.stringify(items)).then(resolve,reject);return}
   const t=db.transaction(STORE,"readwrite"),s=t.objectStore(STORE);items.forEach(e=>s.put(e));
   t.oncomplete=resolve;t.onerror=()=>reject(t.error||new Error("Falha ao gravar no banco local."));t.onabort=()=>reject(t.error||new Error("Gravação local cancelada."));
  }));
@@ -24,7 +27,7 @@ function persistItems(){
 }
 async function load(){
  if(window.NativeStorage?.loadAll){
-  let nativeRecords=[];try{nativeRecords=JSON.parse(window.NativeStorage.loadAll()||"[]")}catch(error){throw new Error("Não foi possível ler o SQLite: "+error.message)}
+  let nativeRecords=[];try{nativeRecords=JSON.parse(await nativeStorageCall("loadAll")||"[]")}catch(error){throw new Error("Não foi possível ler o SQLite: "+error.message)}
   if(!Array.isArray(nativeRecords))throw new Error("Resposta inválida do SQLite.");
   if(nativeRecords.length){items=nativeRecords;return}
   // Migração única e sem apagar a origem: importa registros antigos do IndexedDB

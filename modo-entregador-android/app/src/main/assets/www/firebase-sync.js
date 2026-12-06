@@ -13,7 +13,15 @@ const firebaseConfig = {
 };
 let firestore, readyPromise, unsubscribe;
 
+let nativeFirebaseSequence=0;const nativeFirebasePending=new Map();let nativeFirebaseStatusHandler=null,nativeFirebaseRemoteHandler=null;
+window.__nativeFirebaseResolve=(id,value,error)=>{const p=nativeFirebasePending.get(id);if(!p)return;nativeFirebasePending.delete(id);if(error)p.reject(new Error(error));else p.resolve(value)};
+window.__nativeFirebaseStatus=message=>nativeFirebaseStatusHandler?.(message);
+window.__nativeFirebaseRemote=raw=>{try{nativeFirebaseRemoteHandler?.(JSON.parse(raw))}catch(e){console.error("Registro Firebase nativo inválido",e)}};
+function nativeFirebaseCall(method,payload){return new Promise((resolve,reject)=>{if(!window.NativeFirebase?.[method]){reject(new Error("Ponte Firebase nativa indisponível."));return}const id="nativefs_"+(++nativeFirebaseSequence)+"_"+Date.now();nativeFirebasePending.set(id,{resolve,reject});try{if(method==="sendDelivery")window.NativeFirebase.sendDelivery(payload,id);else window.NativeFirebase.connect(id)}catch(e){nativeFirebasePending.delete(id);reject(e)}})}
+
+
 export function connectFirebase({onRemote,onStatus}) {
+  if(window.NativeFirebase){if(readyPromise)return readyPromise;nativeFirebaseRemoteHandler=onRemote;nativeFirebaseStatusHandler=onStatus;readyPromise=nativeFirebaseCall('connect').then(()=>true).catch(e=>{readyPromise=null;onStatus?.('Falha no Firebase nativo: '+(e.message||'erro'));throw e});return readyPromise}
   if (readyPromise) return readyPromise;
   readyPromise=(async()=>{
     try {
@@ -72,6 +80,7 @@ export function connectFirebase({onRemote,onStatus}) {
 
 function candidateId(){return String(-1-Math.floor(Math.random()*8000000000000000))}
 export async function sendDelivery(item) {
+  if(window.NativeFirebase)return await nativeFirebaseCall('sendDelivery',JSON.stringify(item));
   if(!firestore)throw new Error("Firebase ainda não conectado.");
   let id=item.firestoreId||null,saved=false,lastError;
   const deliveries=collection(firestore,"entregas");
@@ -112,4 +121,4 @@ export async function sendDelivery(item) {
   if(!saved)throw lastError||new Error("Não foi possível reservar um ID.");
   return id;
 }
-export function disconnectFirebase(){unsubscribe?.();unsubscribe=null;firestore=null;readyPromise=null}
+export function disconnectFirebase(){unsubscribe?.();unsubscribe=null;firestore=null;readyPromise=null;nativeFirebaseRemoteHandler=null;nativeFirebaseStatusHandler=null}

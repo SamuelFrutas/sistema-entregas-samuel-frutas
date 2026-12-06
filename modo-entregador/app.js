@@ -2,7 +2,7 @@
 const DB_NAME="modo-entregador-local",DB_VERSION=2,STORE="entregas",META="meta";
 let db,view="pending",editing=null,finishing=null,draftTimer=null,searchQuery="",reorderMode=false,reviewPending=null;
 const $=s=>document.querySelector(s);
-const cents=v=>{if(v==null||String(v).trim()==="")return null;let n=Number(String(v).replace(/\\./g,"").replace(",","."));return Number.isFinite(n)&&n>=0?Math.round(n*100):null};
+const cents=v=>{if(v==null||String(v).trim()==="")return null;let raw=String(v).trim().replace(/R\\$\\s?/i,"").replace(/\\s/g,"");if(raw.includes(","))raw=raw.replace(/\\./g,"").replace(",",".");const n=Number(raw);return Number.isFinite(n)&&n>=0?Math.round(n*100):null};
 const money=v=>v==null?"Não informado":(v/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};

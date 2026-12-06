@@ -49,7 +49,12 @@ export function connectFirebase({onRemote,onStatus}) {
       unsubscribe=onSnapshot(ref,snapshot=>{
         snapshot.docChanges().forEach(change=>{
           if(change.type==="removed")return;
-          const d=change.doc, v=d.data(), id=Number(d.id);
+          const d=change.doc, v=d.data();
+          if(d.id==="__config_entregador__"||v.tipoDocumento==="configuracao_entregador"){
+            onRemote?.({tipoDocumento:"configuracao_entregador",firestoreId:d.id,valorEntregaCentavos:v.valorEntregaCentavos??0});
+            return;
+          }
+          const id=Number(d.id);
           if(!Number.isSafeInteger(id)||id===0)return;
           onRemote?.({firestoreId:d.id,dia:v.dia||"",dataEntrega:v.dia||"",valorEntregaCentavos:v.valorEntregaCentavos??null,predio:v.predio||"",bloco:v.bloco||"",apartamento:v.apartamento||"",semEndereco:!!v.semEndereco,referencia:v.enderecoReferencia||"",valor:v.valorCompraCentavos??null,pagamentoInicial:v.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:v.resultadoPagamento||"",formaPagamento:v.formaPagamento||"",caixinha:v.caixinhaCentavos||0,observacaoEntrega:v.observacaoEntrega||"",observacaoFinal:v.observacao||"",realizada:!!v.realizada,dataConclusao:v.realizada?(v.atualizadoEm?.toDate?.().toISOString().slice(0,10)||v.dia||""):"",sincronizacao:"SINCRONIZADA",atualizadoEm:v.atualizadoEm?.toDate?.().toISOString()||"",criadoEm:v.criadoEm?.toDate?.().toISOString()||"",localId:v.pwaLocalId||"firestore:"+d.id});
         });

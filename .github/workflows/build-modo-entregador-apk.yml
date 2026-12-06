@@ -2,6 +2,13 @@ name: Build Modo Entregador APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/modo-entregador-pwa
+    paths:
+      - "modo-entregador-android/**"
+      - "modo-entregador/**"
+      - ".github/workflows/build-modo-entregador-apk.yml"
 
 permissions:
   contents: read

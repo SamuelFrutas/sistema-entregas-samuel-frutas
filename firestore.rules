@@ -26,6 +26,13 @@ service cloud.firestore {
       allow read, write: if dashboardUser();
     }
 
+    // Apenas a taxa por entrega fica disponível para o app anônimo do entregador.
+    // O documento público não contém mensagem de cobrança nem contador de IDs.
+    match /configuracoes/entregadorPublico {
+      allow read: if dashboardUser() || deliveryApp();
+      allow write: if dashboardUser();
+    }
+
     match /contatosGoogle/{contatoId} {
       allow read, write: if dashboardUser();
     }

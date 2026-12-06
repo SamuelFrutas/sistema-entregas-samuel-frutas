@@ -16,6 +16,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,7 +32,9 @@ jobs:
       - name: Check Firebase app configuration
         run: test -f modo-entregador-android/app/google-services.json
       - name: Build isolated APK
-        run: gradle -p modo-entregador-android assembleDebug signingReport --stacktrace
+        run: gradle --no-daemon -p modo-entregador-android assembleDebug signingReport --stacktrace
+      - name: Verify APK output
+        run: test -s modo-entregador-android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

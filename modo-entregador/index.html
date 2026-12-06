@@ -9,7 +9,7 @@
 <body>
 <header class="top"><div class="logo">🚚</div><div><strong>Modo Entregador</strong><small>CONTROLE DE ENTREGAS</small></div><span id="network" class="network">● Verificando</span></header>
 <main>
-<section class="protection" aria-live="polite"><strong id="storageStatus">Verificando proteção do armazenamento…</strong><small id="draftStatus">Rascunhos são salvos automaticamente enquanto você preenche.</small><small id="storageUsage"></small></section>
+<section class="protection" aria-live="polite"><strong id="storageStatus">Verificando proteção do armazenamento…</strong><small id="draftStatus">Rascunhos são salvos automaticamente enquanto você preenche.</small><small id="storageUsage"></small><small id="firebaseStatus" aria-live="polite">Conectando ao Firebase…</small></section>
 <section class="summary"><div><small>ENTREGAS PENDENTES</small><b id="pendingCount">0</b></div><div><small>REALIZADAS HOJE</small><b id="doneCount">0</b></div></section>
 <nav class="tabs"><button class="tab active" data-view="pending">Pendentes</button><button class="tab" data-view="done">Realizadas</button><button class="tab" data-view="day">Meu Dia</button></nav>
 <section id="formPanel" class="panel hidden">
@@ -40,5 +40,5 @@
 <div id="deliveryList"></div>
 <p class="foot">As entregas e os rascunhos ficam salvos neste aparelho. A sincronização com o Firebase será ativada na etapa 3. Não limpe os dados do aplicativo nem o desinstale antes da sincronização.</p>
 </main><div id="toast" role="status" aria-live="polite"></div>
-<script src="./app.js"></script>
+<script type="module" src="./app.js"></script>
 </body></html>

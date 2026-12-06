@@ -116,7 +116,7 @@ if(act==="detail"){const e=items.find(x=>x.id===id);if(!e)return;subview="detail
 });
 document.addEventListener("input",ev=>{if(ev.target.id==="search"){query=ev.target.value;const pos=ev.target.selectionStart;list(page==="completed");const n=$("#search");n.focus();n.setSelectionRange(pos,pos)}});
 document.addEventListener("change",ev=>{if(ev.target.id==="letras"){const bloco=$("#bloco");if(bloco)bloco.setAttribute("inputmode",ev.target.checked?"text":"numeric")}if(ev.target.id==="semEndereco"){const no=ev.target.checked;$("#referencia").classList.toggle("hidden",!no);$("#predio").disabled=no;$("#bloco").disabled=no||$("#semBloco").checked;$("#apto").disabled=no;$("#semBloco").disabled=no;$("#letras").disabled=no}if(ev.target.id==="semBloco"){const checked=ev.target.checked;$("#bloco").disabled=checked||$("#semEndereco").checked;$("#bloco").placeholder=checked?"Sem bloco":"Bloco *";if(checked)$("#bloco").value="";}});
-const bindTap=(el,fn)=>el?.addEventListener(activationEvent,fn,{passive:true});
+const bindTap=(el,fn)=>el?.addEventListener(activationEvent,fn,{capture:true,passive:true});
 bindTap($("#menu"),()=>$("#drawer").classList.add("open"));
 bindTap($("#closeDrawer"),()=>$("#drawer").classList.remove("open"));
 bindTap($("#drawer"),e=>{if(e.target===$("#drawer"))$("#drawer").classList.remove("open")});

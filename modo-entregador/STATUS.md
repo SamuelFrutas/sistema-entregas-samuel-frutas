@@ -124,3 +124,14 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Diferença técnica importante: o APK aplica App Check com Play Integrity nativo. O navegador/PWA não pode usar esse mesmo provider Android diretamente; a proteção App Check para Web é outro mecanismo e não deve ser confundida com Play Integrity. Não alterar enforcement, provedores ou configurações do projeto Firebase sem validação.
 - Decisão de segurança para a etapa 4: preservar integralmente o APK atual e preparar o empacotamento Android do Modo Entregador de forma isolada. Não substituir nem editar o módulo `:app`, nem modificar as regras ou configurações Firebase existentes.
 - A construção e instalação do novo pacote Android ainda não foram executadas. É necessário manter a origem dos arquivos PWA, o comportamento offline e a sincronização Firestore no pacote separado; qualquer teste real de App Check/Play Integrity deverá ser feito no aparelho e sem comprometer o APK em uso.
+
+
+## Etapa 4 — primeira preparação Android isolada
+- Criado projeto Android separado em `modo-entregador-android/`, sem incluir ou modificar o módulo nativo existente `:app`.
+- O novo pacote tem applicationId próprio: `br.com.samuelfrutas.modoentregador`; não substitui o APK instalado atualmente.
+- Implementado shell Android com WebView + AndroidX WebKit `WebViewAssetLoader`, servindo os arquivos empacotados em uma origem HTTPS local. O HTML/CSS/JS do PWA foi copiado para `app/src/main/assets/www/`; assim, a interface abre sem depender de baixar o site.
+- Habilitado JavaScript e DOM Storage para IndexedDB. O PWA continua usando seu SDK Firebase Web e autenticação anônima do mesmo projeto/coleção.
+- Adicionado workflow manual `.github/workflows/build-modo-entregador-apk.yml` para compilar somente o pacote novo e publicar o APK como artifact. O workflow ainda não foi executado.
+- Adicionado README com instruções e limitações.
+- **Limitação crítica mantida explícita:** o wrapper ainda não integra o token App Check Play Integrity nativo ao Firebase Web dentro do WebView. Autenticação anônima não substitui App Check. Não alteramos configuração Firebase, enforcement, regras nem o APK existente. A sincronização só poderá ser considerada pronta após validar essa proteção e os testes reais.
+- Build, instalação em aparelho, funcionamento offline, IndexedDB e sincronização ainda não foram testados. Esta etapa é uma preparação de código, não um APK validado.

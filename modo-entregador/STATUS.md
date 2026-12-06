@@ -6,7 +6,7 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 
 ## Etapas
 - [x] 1. Auditoria técnica e definição segura da integração — CONCLUÍDA
-- [ ] 2. Aplicativo PWA com banco local e funcionamento offline — EM DESENVOLVIMENTO (base criada; validação pendente)
+- [ ] 2. Aplicativo PWA com banco local e funcionamento offline — IMPLEMENTAÇÃO AMPLIADA; validação em navegador/aparelho ainda pendente
 - [ ] 3. Integração e sincronização com Firestore
 - [ ] 4. Preparação do APK Android
 - [ ] 5. Testes finais e entrega
@@ -58,3 +58,21 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Registros novos ficam marcados como `sincronizacao: PENDENTE` e mantêm um identificador local separado do futuro ID do Firestore.
 - Nenhum dado demonstrativo foi incluído e nenhuma área protegida foi alterada.
 - A etapa ainda NÃO está concluída: falta validar o código em navegador/dispositivo, testar persistência após fechar/reabrir e testar o modo offline. A sincronização Firebase pertence à etapa 3.
+
+
+## Proteções locais adicionais — implementação
+- Banco IndexedDB atualizado para versão 2, com armazenamento separado para metadados e rascunhos, sem apagar a loja existente de entregas.
+- Formulário de nova entrega/edição passa a salvar rascunhos automaticamente no IndexedDB durante o preenchimento e recuperá-los na próxima abertura.
+- A tela informa o estado da proteção de armazenamento e tenta solicitar a persistência via `navigator.storage.persist()`; quando o navegador não concede esse recurso, informa a limitação sem bloquear o uso.
+- O app mostra estimativa de espaço utilizado quando o navegador disponibiliza essa informação.
+- O service worker recebeu nova versão de cache para atualizar os arquivos da aplicação.
+- A gravação das entregas continua aguardando o evento `complete` da transação IndexedDB antes de confirmar o salvamento.
+- Aviso na interface orienta a não limpar os dados nem desinstalar o app antes da sincronização com Firebase.
+- Importante: persistência do navegador reduz o risco de limpeza automática, mas não protege contra desinstalação, limpeza manual dos dados, defeito/perda do aparelho ou corrupção do armazenamento. A sincronização com Firebase e a confirmação remota ainda serão necessárias.
+
+## Critérios para encerrar a etapa 2
+- [ ] Validar sintaxe e execução em navegador compatível.
+- [ ] Testar criar/editar entrega, fechar e reabrir o app e recuperar rascunho.
+- [ ] Testar modo avião, reinício do aparelho e permanência dos registros locais.
+- [ ] Confirmar instalação PWA e abertura offline após primeiro carregamento.
+- [ ] Comparar e completar os recursos do protótipo que fazem parte do fluxo operacional antes de declarar paridade.

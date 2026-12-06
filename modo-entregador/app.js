@@ -1,4 +1,3 @@
-import { connectFirebase, sendDelivery } from "./firebase-sync.js";
 (()=>{"use strict";
 const DB_NAME="modo-entregador-local",DB_VERSION=2,STORE="entregas",META="meta";
 let db,view="pending",editing=null,finishing=null,draftTimer=null,searchQuery="",reorderMode=false,reviewPending=null;
@@ -58,6 +57,8 @@ async function receiveRemote(remote){
  await render();
 }
 let syncBusy=false;
+let cloudModulePromise;
+function cloudModule(){return cloudModulePromise||(cloudModulePromise=import("./firebase-sync.js"))}
 async function syncPending(){
  if(syncBusy||!navigator.onLine)return;
  syncBusy=true;
@@ -66,7 +67,7 @@ async function syncPending(){
   for(const item of items){
    if(item.sincronizacao!=="PENDENTE")continue;
    try{
-    const firestoreId=await sendDelivery(item);
+    const {sendDelivery}=await cloudModule();const firestoreId=await sendDelivery(item);
     item.firestoreId=firestoreId;
     item.sincronizacao="SINCRONIZADA";
     item.atualizadoEm=new Date().toISOString();
@@ -81,6 +82,7 @@ async function syncPending(){
 }
 async function startCloudSync(){
  try{
+  const {connectFirebase}=await cloudModule();
   await connectFirebase({onRemote:receiveRemote,onStatus:msg=>{$("#firebaseStatus").textContent=msg}});
   await syncPending();
  }catch(e){console.warn("Firebase:",e)}

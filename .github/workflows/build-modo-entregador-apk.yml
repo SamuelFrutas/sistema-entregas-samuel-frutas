@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/modo-entregador-pwa
+      - feature/sqlite-sync-entregador
     paths:
       - "modo-entregador-android/**"
       - "modo-entregador/**"

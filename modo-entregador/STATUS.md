@@ -157,3 +157,12 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - A cópia Android em `modo-entregador-android/app/src/main/assets/www/` foi atualizada para acompanhar os arquivos do PWA.
 - Verificação estática de sintaxe JavaScript executada após a migração. Ainda falta validação visual em aparelho, teste de persistência após reiniciar, teste bidirecional PWA ↔ APK e build do APK.
 - O `google-services.json` já existente foi conferido e contém um cliente Android para `br.com.samuelfrutas.modoentregador`, portanto a etapa de configuração local do pacote está atendida. Ainda falta confirmar no Firebase App Check o cadastro do novo app com Play Integrity e registrar o SHA-256 do certificado de assinatura usado no build/teste; não foi alterado enforcement, regra ou configuração do app antigo.
+
+
+## Build de validação — 06/12/2026
+- Workflow **Build Modo Entregador APK #25** concluído com sucesso: compilação Gradle, verificação de existência do APK e upload do artefato aprovados.
+- Pacote compilado: `br.com.samuelfrutas.modoentregador`.
+- SHA-256 do certificado debug deste artefato: `4C:CE:A0:0C:FE:F0:DA:90:57:61:D1:38:53:52:FA:A8:F8:DE:75:D2:6B:9C:6F:E8:F6:AF:76:2B:CC:9C:1C:4B`.
+- O certificado debug gerado pelo runner do GitHub Actions pode mudar entre execuções; para distribuição e App Check estável, será necessário assinar com uma chave própria protegida em segredo do repositório e registrar o SHA-256 correspondente.
+- O APK está pronto para teste de instalação e interface. Ainda não foi instalado em aparelho real; persistência após reinício, operação offline e sincronização bidirecional continuam sem aceite de dispositivo.
+- A validação do build não equivale à validação de App Check/Play Integrity em produção. Confirmar o cadastro do certificado atual no App Check antes de exigir sincronização protegida.

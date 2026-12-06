@@ -230,3 +230,6 @@
 .detail-sync{display:flex;align-items:center;justify-content:center;gap:9px;margin:16px 3px 8px;color:#d7e8e1;font-size:12px;font-weight:750;text-align:center}
 .detail-sync span{width:23px;height:23px;display:grid;place-items:center;border:2px solid var(--green);border-radius:50%;color:var(--green);font-size:15px;font-weight:950}
 @media(max-width:390px){.toast{top:57%;font-size:13px;padding:12px 14px}.review-panel{padding:13px}.review-value{font-size:20px}.review-money{font-size:19px}.detail-panel{padding:12px}.detail-address strong{font-size:19px}.detail-purchase strong{font-size:19px}.detail-purchase{gap:9px;padding:11px 9px}}
+
+/* Mobile/WebView touch reliability */
+button,a,[data-action],[data-page]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}

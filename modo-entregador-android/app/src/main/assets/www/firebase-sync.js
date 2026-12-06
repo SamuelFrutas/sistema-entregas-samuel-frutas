@@ -74,7 +74,7 @@ export async function sendDelivery(item) {
   for(let attempt=0;attempt<8&&!saved;attempt++){
     const candidate=id||candidateId();
     const data={
-      dia:item.dataEntrega||item.dia||"",valorEntregaCentavos:Number(item.valorEntregaCentavos||0),predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
+      dia:item.dataEntrega||item.dia||"",...(Number(item.valorEntregaCentavos)>0?{valorEntregaCentavos:Number(item.valorEntregaCentavos)}:{}),predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
       semEndereco:!!item.semEndereco,enderecoReferencia:item.referencia||"",valorCompraCentavos:item.valor??null,
       pagamentoInicial:item.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:item.resultadoPagamento||"",
       formaPagamento:item.formaPagamento||"",caixinhaCentavos:item.caixinha||0,observacao:item.observacaoFinal||"",

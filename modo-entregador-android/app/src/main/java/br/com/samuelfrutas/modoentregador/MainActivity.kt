@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
     private lateinit var nativeStorage: NativeStorageBridge
+    private lateinit var nativeFirebase: NativeFirebaseBridge
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +49,8 @@ class MainActivity : Activity() {
             settings.javaScriptCanOpenWindowsAutomatically = false
             webChromeClient = WebChromeClient()
             nativeStorage = NativeStorageBridge()
+            nativeFirebase = NativeFirebaseBridge()
+            addJavascriptInterface(nativeFirebase, "NativeFirebase")
             addJavascriptInterface(NativeAppCheckBridge(), "NativeAppCheck")
             addJavascriptInterface(NativeWhatsAppBridge(), "NativeWhatsApp")
             addJavascriptInterface(nativeStorage, "NativeStorage")
@@ -89,6 +92,55 @@ class MainActivity : Activity() {
 
 
 
+
+
+    private inner class NativeFirebaseBridge {
+        private val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+        private val firestore = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+        @Volatile private var listener: com.google.firebase.firestore.ListenerRegistration? = null
+        private fun callback(id:String,value:String?,error:String?=null){if(!id.matches(Regex("[A-Za-z0-9_-]{1,100}")))return;val v=value?.let{JSONObject.quote(it)}?:"null";val e=error?.let{JSONObject.quote(it)}?:"null";webView.post{if(!::webView.isInitialized||isFinishing||isDestroyed)return@post;webView.evaluateJavascript("window.__nativeFirebaseResolve && window.__nativeFirebaseResolve(${JSONObject.quote(id)}, $v, $e)",null)}}
+        private fun status(message:String){webView.post{if(!::webView.isInitialized||isFinishing||isDestroyed)return@post;webView.evaluateJavascript("window.__nativeFirebaseStatus && window.__nativeFirebaseStatus(${JSONObject.quote(message)})",null)}}
+        @JavascriptInterface fun connect(callbackId:String){
+            val start:()->Unit={
+                listener?.remove()
+                listener=firestore.collection("entregas").addSnapshotListener{snapshot,error->
+                    if(error!=null){Log.e("ModoEntregador","Listener Firestore",error);status("Falha ao receber: ${error.code.name}: ${error.message}");return@addSnapshotListener}
+                    snapshot?.documentChanges?.forEach{change->
+                        if(change.type==com.google.firebase.firestore.DocumentChange.Type.REMOVED)return@forEach
+                        val doc=change.document;val d=doc.data
+                        if(doc.id=="__config_entregador__"||d["tipoDocumento"]=="configuracao_entregador"){
+                            val cfg=JSONObject().put("tipoDocumento","configuracao_entregador").put("firestoreId",doc.id).put("valorEntregaCentavos",(d["valorEntregaCentavos"] as? Number)?.toLong()?:0)
+                            webView.post{webView.evaluateJavascript("window.__nativeFirebaseRemote && window.__nativeFirebaseRemote(${JSONObject.quote(cfg.toString())})",null)};return@forEach
+                        }
+                        val j=JSONObject().put("firestoreId",doc.id).put("dia",d["dia"]?.toString()?:"").put("dataEntrega",d["dia"]?.toString()?:"")
+                            .put("valorEntregaCentavos",d["valorEntregaCentavos"]?:JSONObject.NULL).put("predio",d["predio"]?.toString()?:"")
+                            .put("bloco",d["bloco"]?.toString()?:"").put("apartamento",d["apartamento"]?.toString()?:"")
+                            .put("semEndereco",d["semEndereco"] as? Boolean?:false).put("referencia",d["enderecoReferencia"]?.toString()?:"")
+                            .put("valor",d["valorCompraCentavos"]?:JSONObject.NULL).put("pagamentoInicial",d["pagamentoInicial"]?.toString()?:"NAO_INFORMADO")
+                            .put("resultadoPagamento",d["resultadoPagamento"]?.toString()?:"").put("formaPagamento",d["formaPagamento"]?.toString()?:"")
+                            .put("caixinha",d["caixinhaCentavos"]?:0).put("observacaoEntrega",d["observacaoEntrega"]?.toString()?:"")
+                            .put("observacaoFinal",d["observacao"]?.toString()?:"").put("realizada",d["realizada"] as? Boolean?:false)
+                            .put("dataConclusao",d["dia"]?.toString()?:"").put("sincronizacao","SINCRONIZADA")
+                            .put("localId",d["pwaLocalId"]?.toString()?.takeIf{it.isNotBlank()}?:"firestore:${doc.id}")
+                        val raw=j.toString();webView.post{webView.evaluateJavascript("window.__nativeFirebaseRemote && window.__nativeFirebaseRemote(${JSONObject.quote(raw)})",null)}
+                    };status("Firebase atualizado")
+                };callback(callbackId,"connected");status("Conectado ao Firebase nativo")
+            }
+            if(auth.currentUser!=null)start() else auth.signInAnonymously().addOnSuccessListener{start()}.addOnFailureListener{e->Log.e("ModoEntregador","Autenticação Firebase",e);callback(callbackId,null,"AUTH: ${e.message}");status("Falha na autenticação: ${e.message}")}
+        }
+        @JavascriptInterface fun sendDelivery(json:String,callbackId:String){
+            try{
+                val item=JSONObject(json);val localId=item.optString("localId");if(localId.isBlank())throw IllegalArgumentException("Entrega sem identificador local.")
+                val existing=item.optString("firestoreId");val id=if(existing.isNotBlank())existing else item.optString("id")
+                if(id.isBlank()||id=="0")throw IllegalArgumentException("Entrega sem ID para sincronização.")
+                val data=hashMapOf<String,Any?>("dia" to item.optString("dataEntrega").ifBlank{item.optString("dia")},"predio" to item.optString("predio"),"bloco" to item.optString("bloco"),"apartamento" to item.optString("apartamento"),"semEndereco" to item.optBoolean("semEndereco"),"enderecoReferencia" to item.optString("referencia"),"valorCompraCentavos" to if(item.isNull("valor"))null else item.optLong("valor"),"pagamentoInicial" to item.optString("pagamentoInicial","NAO_INFORMADO"),"resultadoPagamento" to item.optString("resultadoPagamento"),"formaPagamento" to item.optString("formaPagamento"),"caixinhaCentavos" to item.optLong("caixinha"),"observacao" to item.optString("observacaoFinal"),"observacaoEntrega" to item.optString("observacaoEntrega"),"realizada" to item.optBoolean("realizada"),"sincronizacao" to "SINCRONIZADA","pwaLocalId" to localId,"atualizadoEm" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+                if(item.optLong("valorEntregaCentavos")>0)data["valorEntregaCentavos"]=item.optLong("valorEntregaCentavos")
+                if(existing.isBlank())data["criadoEm"]=com.google.firebase.firestore.FieldValue.serverTimestamp()
+                firestore.collection("entregas").document(id).set(data,com.google.firebase.firestore.SetOptions.merge()).addOnSuccessListener{callback(callbackId,id)}.addOnFailureListener{e->Log.e("ModoEntregador","Envio Firestore",e);callback(callbackId,null,"${e.javaClass.simpleName}: ${e.message}")}
+            }catch(e:Exception){callback(callbackId,null,e.message?:"Falha ao preparar entrega")}
+        }
+        fun close(){listener?.remove();listener=null}
+    }
 
     // Banco local durável do APK. A gravação da lista é transacional:
     // ou todas as entregas são gravadas, ou nenhuma alteração é aplicada.
@@ -296,6 +348,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (::webView.isInitialized) webView.destroy()
         if (::nativeStorage.isInitialized) nativeStorage.close()
+        if (::nativeFirebase.isInitialized) nativeFirebase.close()
         super.onDestroy()
     }
 }

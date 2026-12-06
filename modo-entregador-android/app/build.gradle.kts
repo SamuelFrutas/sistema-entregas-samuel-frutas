@@ -29,7 +29,6 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
 }
 
-import java.util.Base64
 
 // Reaproveita o ícone original do aplicativo nativo, armazenado no repositório em quatro partes.
 val generateLauncherIcon by tasks.registering {
@@ -39,7 +38,7 @@ val generateLauncherIcon by tasks.registering {
     outputs.file(outputIcon)
     doLast {
         val encoded = iconParts.joinToString("") { it.readText().filterNot(Char::isWhitespace) }
-        val bytes = Base64.getDecoder().decode(encoded)
+        val bytes = java.util.Base64.getDecoder().decode(encoded)
         val target = outputIcon.asFile
         target.parentFile.mkdirs()
         target.writeBytes(bytes)

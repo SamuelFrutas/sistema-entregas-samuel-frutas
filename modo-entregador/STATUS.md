@@ -97,10 +97,12 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Sincronização local-first: registros locais com estado `PENDENTE` são enviados quando há conexão; só passam para `SINCRONIZADA` após confirmação da transação Firestore.
 - Documentos novos recebem ID numérico negativo reservado por transação no próprio documento da coleção `entregas`, sem depender do documento restrito `configuracoes/entregador`. Colisões são detectadas e tentadas novamente.
 - Documentos existentes atualizados pelo PWA reutilizam o `firestoreId` já associado.
+- Proteção idempotente adicionada: antes de criar um novo documento sem `firestoreId`, a transação procura `pwaLocalId` no Firestore e reutiliza o documento encontrado. Isso evita duplicar uma entrega se o navegador fechar depois da gravação remota e antes de salvar o ID local.
 - Listener em tempo real recebe alterações do APK/Dashboard e importa documentos numéricos para o IndexedDB, preservando registros locais que ainda estejam pendentes.
 - Gravados os campos conforme o contrato existente: `dia`, endereço, `valorCompraCentavos`, estados e forma de pagamento, `caixinhaCentavos`, `observacao`, `observacaoEntrega`, `realizada`, `sincronizacao`, `criadoEm` e `atualizadoEm`. Campos locais como `semBloco`, `letras` e `ordem` não são enviados.
 - A integração Firebase é carregada sob demanda; o app principal continua inicializando sem depender do SDK remoto, preservando a abertura offline.
 - Service worker atualizado para cache v5 e inclui o módulo local de sincronização.
 - Verificação estática executada: sintaxe do app aprovada; estrutura do módulo, autenticação anônima, transação de reserva, identidade local, status visual e cache confirmados.
 - **Ainda não validado:** autenticação real no domínio de hospedagem, possível exigência de App Check para Web, permissões efetivas, reserva de IDs concorrente, importação do APK, atualizações bidirecionais e retomada após falha de rede. Não declarar etapa 3 concluída antes desses testes.
+- **Paridade visual ainda pendente:** a interface atual do PWA está simplificada e ainda não reproduz integralmente o menu, as telas e os componentes visuais do protótipo `samuel-prototipos/entregador/index.html`. O protótipo continua sendo a referência; essa diferença precisa ser corrigida sem comprometer a sincronização nem o uso offline.
 - Nenhuma alteração foi feita em `app/`, `dashboard/` ou `firestore.rules`.

@@ -560,7 +560,9 @@ async function getConfig(){
   try{
     const snap=await db.collection("configuracoes").doc("entregador").get();
     const config=snap.exists?Object.assign({valorEntregaCentavos:0,mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"},snap.data()):Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});
-    await db.collection("configuracoes").doc("entregadorPublico").set({valorEntregaCentavos:Number(config.valorEntregaCentavos||0),atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    try{
+      await db.collection("configuracoes").doc("entregadorPublico").set({valorEntregaCentavos:Number(config.valorEntregaCentavos||0),atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    }catch(publishError){console.warn("Não foi possível publicar a taxa para o app do entregador:",publishError);}
     return config;
   }catch(e){return Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});}
 }

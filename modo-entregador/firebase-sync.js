@@ -11,9 +11,9 @@ const firebaseConfig = {
   messagingSenderId: "751451086790",
   appId: "1:751451086790:web:42bcb80f26758f04d95cc7"
 };
-let firestore, readyPromise, unsubscribe;
+let firestore, readyPromise, unsubscribe, unsubscribeConfig;
 
-export function connectFirebase({onRemote,onStatus}) {
+export function connectFirebase({onRemote,onStatus,onConfig}) {
   if (readyPromise) return readyPromise;
   readyPromise=(async()=>{
     try {
@@ -46,12 +46,13 @@ export function connectFirebase({onRemote,onStatus}) {
       await signInAnonymously(auth);
       onStatus?.("Conectado ao Firebase");
       const ref=collection(firestore,"entregas");
+      unsubscribeConfig=onSnapshot(doc(firestore,"configuracoes","entregadorPublico"),snapshot=>{onConfig?.(snapshot.exists()?Number(snapshot.data().valorEntregaCentavos||0):0)},error=>onStatus?.("Falha ao ler configuração: "+(error.message||"erro").slice(0,90)));
       unsubscribe=onSnapshot(ref,snapshot=>{
         snapshot.docChanges().forEach(change=>{
           if(change.type==="removed")return;
           const d=change.doc, v=d.data(), id=Number(d.id);
           if(!Number.isSafeInteger(id)||id===0)return;
-          onRemote?.({firestoreId:d.id,dia:v.dia||"",dataEntrega:v.dia||"",predio:v.predio||"",bloco:v.bloco||"",apartamento:v.apartamento||"",semEndereco:!!v.semEndereco,referencia:v.enderecoReferencia||"",valor:v.valorCompraCentavos??null,pagamentoInicial:v.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:v.resultadoPagamento||"",formaPagamento:v.formaPagamento||"",caixinha:v.caixinhaCentavos||0,observacaoEntrega:v.observacaoEntrega||"",observacaoFinal:v.observacao||"",realizada:!!v.realizada,dataConclusao:v.realizada?(v.atualizadoEm?.toDate?.().toISOString().slice(0,10)||v.dia||""):"",sincronizacao:"SINCRONIZADA",atualizadoEm:v.atualizadoEm?.toDate?.().toISOString()||"",criadoEm:v.criadoEm?.toDate?.().toISOString()||"",localId:v.pwaLocalId||"firestore:"+d.id});
+          onRemote?.({firestoreId:d.id,dia:v.dia||"",dataEntrega:v.dia||"",valorEntregaCentavos:v.valorEntregaCentavos??null,predio:v.predio||"",bloco:v.bloco||"",apartamento:v.apartamento||"",semEndereco:!!v.semEndereco,referencia:v.enderecoReferencia||"",valor:v.valorCompraCentavos??null,pagamentoInicial:v.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:v.resultadoPagamento||"",formaPagamento:v.formaPagamento||"",caixinha:v.caixinhaCentavos||0,observacaoEntrega:v.observacaoEntrega||"",observacaoFinal:v.observacao||"",realizada:!!v.realizada,dataConclusao:v.realizada?(v.atualizadoEm?.toDate?.().toISOString().slice(0,10)||v.dia||""):"",sincronizacao:"SINCRONIZADA",atualizadoEm:v.atualizadoEm?.toDate?.().toISOString()||"",criadoEm:v.criadoEm?.toDate?.().toISOString()||"",localId:v.pwaLocalId||"firestore:"+d.id});
         });
         onStatus?.("Firebase atualizado");
       },error=>onStatus?.("Falha ao receber: "+(error.message||"erro").slice(0,110)));
@@ -73,7 +74,7 @@ export async function sendDelivery(item) {
   for(let attempt=0;attempt<8&&!saved;attempt++){
     const candidate=id||candidateId();
     const data={
-      dia:item.dataEntrega||item.dia||"",predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
+      dia:item.dataEntrega||item.dia||"",valorEntregaCentavos:Number(item.valorEntregaCentavos||0),predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
       semEndereco:!!item.semEndereco,enderecoReferencia:item.referencia||"",valorCompraCentavos:item.valor??null,
       pagamentoInicial:item.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:item.resultadoPagamento||"",
       formaPagamento:item.formaPagamento||"",caixinhaCentavos:item.caixinha||0,observacao:item.observacaoFinal||"",
@@ -106,4 +107,4 @@ export async function sendDelivery(item) {
   if(!saved)throw lastError||new Error("Não foi possível reservar um ID.");
   return id;
 }
-export function disconnectFirebase(){unsubscribe?.();unsubscribe=null;firestore=null;readyPromise=null}
+export function disconnectFirebase(){unsubscribe?.();unsubscribe=null;unsubscribeConfig?.();unsubscribeConfig=null;firestore=null;readyPromise=null}

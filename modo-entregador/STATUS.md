@@ -48,6 +48,7 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 ## Etapa 2 — andamento
 - Criados `index.html`, `styles.css`, `app.js`, `manifest.webmanifest` e `sw.js` dentro de `modo-entregador/`.
 - Interface inicial permite cadastrar, editar, listar e finalizar entregas.
+- Corrigida a validação numérica de prédio, bloco e apartamento; campos são habilitados/desabilitados conforme as opções “sem bloco” e “sem endereço”.
 - Persistência local implementada com IndexedDB; não depende de localStorage para os registros.
 - Manifesto e service worker adicionados para instalação e cache do aplicativo após o primeiro carregamento.
 - Registros novos ficam marcados como `sincronizacao: PENDENTE` e mantêm um identificador local separado do futuro ID do Firestore.

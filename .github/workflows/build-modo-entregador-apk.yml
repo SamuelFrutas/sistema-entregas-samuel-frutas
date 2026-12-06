@@ -32,6 +32,13 @@ jobs:
           gradle-version: "8.10.2"
       - name: Check Firebase app configuration
         run: test -f modo-entregador-android/app/google-services.json
+      - name: Validate JavaScript syntax and Android asset parity
+        run: |
+          node --check modo-entregador/app.js
+          node --check modo-entregador/firebase-sync.js
+          cmp modo-entregador/app.js modo-entregador-android/app/src/main/assets/www/app.js
+          cmp modo-entregador/styles.css modo-entregador-android/app/src/main/assets/www/styles.css
+          cmp modo-entregador/index.html modo-entregador-android/app/src/main/assets/www/index.html
       - name: Build isolated APK
         run: gradle --no-daemon -p modo-entregador-android assembleDebug signingReport --stacktrace
       - name: Verify APK output

@@ -146,3 +146,15 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - Verificação estática: sintaxe JS PASS; dependência Play Integrity presente; instalação nativa e ponte de token presentes; pacote Android separado preservado.
 - **Bloqueio externo para build/aceitação:** falta registrar no Firebase um novo app Android com pacote `br.com.samuelfrutas.modoentregador` e colocar o respectivo `google-services.json` em `modo-entregador-android/app/google-services.json`. O JSON do APK atual não serve, pois identifica outro package name. Depois disso, ainda será necessário cadastrar o SHA-256 do certificado de assinatura no App Check e executar build + teste real. Nenhum acesso ao Firebase Console foi feito e nenhum enforcement foi alterado.
 - Portanto, a etapa 4 está preparada no código, mas não pode ser declarada concluída/validada até receber o arquivo de configuração do novo app e concluir o build/teste Android.
+
+
+## Atualização — fidelidade visual e migração da interface
+- A interface do PWA foi substituída pela estrutura HTML, CSS e JavaScript de interação do protótipo oficial `samuel-prototipos/entregador/index.html`, preservando menu lateral, início, pendentes, realizadas, Meu Dia, sincronização, configurações, etapas do cadastro e cartões originais.
+- O CSS foi extraído do protótipo sem redesenho; a página agora usa o mesmo shell visual e navegação do protótipo.
+- A camada de persistência da interface foi adaptada para o IndexedDB já existente (`modo-entregador-local`, versão 2), sem usar localStorage para armazenar entregas. O localStorage permanece apenas para preferências locais e cache da palavra diária.
+- A sincronização Firebase foi conectada ao fluxo do protótipo: gravação local primeiro, envio de pendências, atualização de IDs negativos reservados no Firestore, recebimento de alterações remotas e novas tentativas após falhas de rede.
+- IDs locais novos são negativos para manter separação dos IDs positivos criados pelo APK; o ID é atualizado após confirmação do Firestore.
+- O texto da tela de sincronização foi corrigido para informar IndexedDB, e o rodapé não afirma mais que o protótipo está desconectado da produção.
+- A cópia Android em `modo-entregador-android/app/src/main/assets/www/` foi atualizada para acompanhar os arquivos do PWA.
+- Verificação estática de sintaxe JavaScript executada após a migração. Ainda falta validação visual em aparelho, teste de persistência após reiniciar, teste bidirecional PWA ↔ APK e build do APK.
+- A configuração Firebase Android permanece bloqueada pela ausência do `google-services.json` específico do pacote `br.com.samuelfrutas.modoentregador`; não foi alterada nenhuma configuração, regra ou enforcement do Firebase.

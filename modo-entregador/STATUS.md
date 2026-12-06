@@ -1,22 +1,46 @@
 # Modo Entregador — controle do projeto
 
 ## Escopo protegido
-Este projeto será desenvolvido somente nesta pasta. Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existente do Firebase.
+Desenvolvimento isolado nesta pasta e branch `feature/modo-entregador-pwa`.
+Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existente do Firebase.
 
 ## Etapas
-- [ ] 1. Auditoria técnica e definição segura da integração — EM ANDAMENTO
+- [x] 1. Auditoria técnica e definição segura da integração — CONCLUÍDA
 - [ ] 2. Aplicativo PWA com banco local e funcionamento offline
 - [ ] 3. Integração e sincronização com Firestore
 - [ ] 4. Preparação do APK Android
 - [ ] 5. Testes finais e entrega
 
-## Decisões e alertas
-- O app Android atual usa SQLite e sincroniza com a coleção Firestore `entregas`.
-- O Firestore aceita autenticação anônima para leitura e gravação em `entregas`; a coleção `configuracoes/entregador` é restrita ao usuário do Dashboard.
-- O Dashboard já reserva IDs negativos usando uma transação no documento de configuração. Portanto, o novo app não pode simplesmente gerar IDs negativos aleatórios: isso pode causar colisão.
-- O app Android importa IDs numéricos do Firestore e grava registros recebidos no SQLite com o mesmo ID.
-- O novo app deve usar exatamente os campos existentes do Firestore e não enviar dados de demonstração.
-- Nenhuma alteração foi feita nos sistemas protegidos.
+## Resultado da etapa 1
+- O APK atual usa SQLite local e sincroniza com a coleção Firestore `entregas`.
+- Os documentos do Firestore usam IDs numéricos em formato de texto; o APK converte esses IDs para `Long` e importa os registros no SQLite.
+- O Dashboard cria IDs negativos com transação no documento `configuracoes/entregador`.
+- As regras atuais permitem ao usuário anônimo ler e gravar em `entregas`, mas não permitem que ele leia ou altere `configuracoes/entregador`.
+- Portanto, o PWA não pode usar diretamente o contador de IDs do Dashboard. Estratégia definida: gerar um candidato negativo aleatório e reservar o ID com transação no próprio documento de `entregas`, verificando que ele ainda não existe antes de criar. Assim, não depende do documento restrito e evita colisão com IDs positivos do APK. A implementação ainda deverá validar isso em testes.
+- Mapeamento dos dados do protótipo para o Firestore:
+  - `valor` → `valorCompraCentavos`
+  - `caixinha` → `caixinhaCentavos`
+  - `observacaoFinal` → `observacao`
+  - `referencia` → `enderecoReferencia`
+  - `sync` → `sincronizacao`
+  - Os campos de interface `semBloco`, `letras` e `ordem` ficam locais, pois não fazem parte do modelo atual do Firestore.
+- Estados de pagamento existentes: `PAGO_ADIANTADO`, `NAO_PAGO`, `NAO_INFORMADO`; resultado final: `PAGO` ou `NAO_PAGO`; forma de pagamento: `DINHEIRO` ou `CARTAO`.
+- O protótipo atual usa `localStorage` e contém registros de demonstração. Não serão migrados nem enviados ao Firebase.
+- O Firebase Web App usa autenticação anônima para o aplicativo de entregas. As regras existentes não precisam ser alteradas para o acesso atual à coleção `entregas`.
+- O APK também inicializa App Check com Play Integrity. A integração web deverá ser avaliada separadamente; não alterar configuração nem enforcement do Firebase nesta etapa.
 
-## Próximo passo
-Concluir a auditoria do fluxo de IDs, campos e conflitos; só então iniciar a implementação.
+## Arquitetura definida para as próximas etapas
+- PWA independente dentro desta pasta.
+- IndexedDB como banco local persistente no aparelho; interface e arquivos estáticos preparados para abrir offline após a primeira instalação/carregamento.
+- Sincronização local-first: salvar primeiro no aparelho, enviar com internet, confirmar somente após resposta do Firestore e manter pendências para nova tentativa.
+- IDs negativos reservados por transação Firestore; IDs positivos permanecem para o APK existente.
+- Nenhum dado de demonstração; nenhum recurso destrutivo de exclusão nesta primeira versão.
+
+## Limitações e validações pendentes
+- Confirmar compatibilidade de App Check para o cliente web sem alterar as configurações atuais.
+- Testar em dispositivos reais: persistência offline, transação de reserva de ID, leitura nos dois sentidos (PWA ↔ APK), retomada após reconexão e conflitos.
+- A conclusão desta auditoria não significa que o PWA, a sincronização ou o APK já foram implementados.
+
+## Histórico
+- Branch criada: `feature/modo-entregador-pwa`
+- Nenhum arquivo do APK antigo, Dashboard ou regras Firebase foi alterado.

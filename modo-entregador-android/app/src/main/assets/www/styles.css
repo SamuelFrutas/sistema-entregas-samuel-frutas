@@ -248,3 +248,8 @@ button,a,[data-action],[data-page]{touch-action:manipulation;-webkit-tap-highlig
 .srdiag-list article small{display:block;color:#9fd9ff;margin-bottom:5px}
 .srdiag-list article b{display:block;color:#fff}
 .srdiag-list pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#ffcf91;font-size:11px}
+
+/* Refinamento dos ícones e observações nos detalhes da entrega */
+.detail-pin svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.detail-cart svg,.detail-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.detail-observation{color:#ffd45c!important;font-weight:750!important}

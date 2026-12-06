@@ -60,8 +60,14 @@ function receiveRemote(remote){
   await render();
  }).catch(error=>{console.error("Falha ao aplicar entrega remota:",error);$("#firebaseStatus").textContent="Falha ao atualizar dados recebidos";});
 }
-let syncBusy=false;
+let syncBusy=false,syncRetryTimer=null,syncRetryAttempt=0;
 let cloudModulePromise;
+function scheduleSyncRetry(){
+ if(syncRetryTimer||!navigator.onLine)return;
+ const delay=Math.min(300000,5000*Math.pow(2,Math.min(syncRetryAttempt,6)));
+ syncRetryAttempt++;
+ syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;syncPending()},delay);
+}
 function cloudModule(){return cloudModulePromise||(cloudModulePromise=import("./firebase-sync.js"))}
 async function syncPending(){
  if(syncBusy||!navigator.onLine)return;
@@ -82,7 +88,11 @@ async function syncPending(){
     break;
    }
   }
- }finally{syncBusy=false}
+ }finally{
+  syncBusy=false;
+  const remaining=(await all()).some(item=>item.sincronizacao==="PENDENTE");
+  if(remaining)scheduleSyncRetry();else{syncRetryAttempt=0;clearTimeout(syncRetryTimer);syncRetryTimer=null}
+ }
 }
 async function startCloudSync(){
  try{

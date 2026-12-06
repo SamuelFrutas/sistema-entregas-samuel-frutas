@@ -1,5 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { initializeAppCheck, CustomProvider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
 import { getFirestore, collection, doc, onSnapshot, query, where, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -17,6 +18,29 @@ export function connectFirebase({onRemote,onStatus}) {
   readyPromise=(async()=>{
     try {
       const app=initializeApp(firebaseConfig,"modo-entregador");
+      // O APK Android fornece tokens reais do SDK nativo Play Integrity.
+      // O PWA no navegador mantém o fluxo web atual, sem ponte nativa.
+      if (window.NativeAppCheck?.getToken) {
+        const pending = new Map();
+        window.__nativeAppCheckResolve = (id, token, expireTimeMillis, error) => {
+          const entry = pending.get(id);
+          if (!entry) return;
+          pending.delete(id);
+          if (error) entry.reject(new Error(error));
+          else entry.resolve({ token, expireTimeMillis });
+        };
+        let sequence = 0;
+        initializeAppCheck(app, {
+          provider: new CustomProvider({
+            getToken: () => new Promise((resolve, reject) => {
+              const id = "appcheck_" + (++sequence) + "_" + Date.now();
+              pending.set(id, { resolve, reject });
+              window.NativeAppCheck.getToken(id);
+            })
+          }),
+          isTokenAutoRefreshEnabled: true
+        });
+      }
       const auth=getAuth(app);
       firestore=getFirestore(app);
       await signInAnonymously(auth);

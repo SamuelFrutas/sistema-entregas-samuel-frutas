@@ -44,6 +44,9 @@ class MainActivity : Activity() {
             PlayIntegrityAppCheckProviderFactory.getInstance()
         )
         db = EntregaDbHelper(this)
+        // Cada data em que o entregador abre o app conta como dia efetivamente trabalhado.
+        // Dias sem expediente não são registrados e não consomem a retenção de três dias.
+        db.registrarDiaTrabalhado(today)
         firebaseSync = FirebaseSync(db)
         firebaseSync.startRealtimeSync()
         home()

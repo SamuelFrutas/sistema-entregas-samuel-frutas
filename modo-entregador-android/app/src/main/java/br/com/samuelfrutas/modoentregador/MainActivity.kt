@@ -122,7 +122,7 @@ class MainActivity : Activity() {
                 val database = helper.writableDatabase
                 database.beginTransaction()
                 try {
-                    val keep = HashSet<String>()
+                    database.delete("entregas", null, null)
                     for (i in 0 until records.length()) {
                         val item = records.getJSONObject(i)
                         val localId = item.optString("localId").takeIf { it.isNotBlank() }
@@ -133,13 +133,7 @@ class MainActivity : Activity() {
                             put("payload", item.toString())
                             put("updated_at", System.currentTimeMillis())
                         }
-                        database.insertWithOnConflict("entregas", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-                        keep.add(localId)
-                    }
-                    if (keep.isEmpty()) database.delete("entregas", null, null)
-                    else {
-                        val placeholders = keep.joinToString(",") { "?" }
-                        database.delete("entregas", "local_id NOT IN ($placeholders)", keep.toTypedArray())
+                        database.insertOrThrow("entregas", null, values)
                     }
                     database.setTransactionSuccessful()
                 } finally { database.endTransaction() }

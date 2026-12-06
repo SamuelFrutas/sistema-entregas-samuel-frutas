@@ -4,6 +4,12 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Build
 import android.webkit.WebChromeClient
+import android.webkit.JavascriptInterface
+import android.util.Log
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+import org.json.JSONObject
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -18,6 +24,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirebaseApp.initializeApp(this)
+            ?: throw IllegalStateException("Firebase não configurado. Adicione google-services.json do app Modo Entregador.")
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            PlayIntegrityAppCheckProviderFactory.getInstance()
+        )
         assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -30,6 +41,7 @@ class MainActivity : Activity() {
             settings.allowContentAccess = true
             settings.javaScriptCanOpenWindowsAutomatically = false
             webChromeClient = WebChromeClient()
+            addJavascriptInterface(NativeAppCheckBridge(), "NativeAppCheck")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)
@@ -53,6 +65,34 @@ class MainActivity : Activity() {
             webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
         } else {
             webView.restoreState(savedInstanceState)
+        }
+    }
+
+
+    private inner class NativeAppCheckBridge {
+        @JavascriptInterface
+        fun getToken(callbackId: String) {
+            if (!callbackId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) return
+            FirebaseAppCheck.getInstance().getAppCheckToken(false)
+                .addOnSuccessListener { result ->
+                    val token = JSONObject.quote(result.token)
+                    val expiry = result.expireTimeMillis
+                    webView.post {
+                        webView.evaluateJavascript(
+                            "window.__nativeAppCheckResolve && window.__nativeAppCheckResolve(${JSONObject.quote(callbackId)}, $token, $expiry, null)",
+                            null
+                        )
+                    }
+                }
+                .addOnFailureListener { error ->
+                    Log.e("ModoEntregador", "Falha ao obter App Check", error)
+                    webView.post {
+                        webView.evaluateJavascript(
+                            "window.__nativeAppCheckResolve && window.__nativeAppCheckResolve(${JSONObject.quote(callbackId)}, null, 0, ${JSONObject.quote(error.message ?: "Falha no App Check")})",
+                            null
+                        )
+                    }
+                }
         }
     }
 

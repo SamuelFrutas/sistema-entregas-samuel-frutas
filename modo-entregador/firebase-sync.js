@@ -41,25 +41,35 @@ export function connectFirebase({onRemote,onStatus}) {
   return readyPromise;
 }
 
-function candidateId(){return String(-1-Math.floor(Math.random()*9000000000000000000))}
+function candidateId(){return String(-1-Math.floor(Math.random()*8000000000000000))}
 export async function sendDelivery(item) {
   if(!firestore)throw new Error("Firebase ainda não conectado.");
-  let id=item.firestoreId||candidateId();
-  const ref=doc(firestore,"entregas",id);
-  const data={
-    dia:item.dataEntrega||item.dia||"",predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
-    semEndereco:!!item.semEndereco,enderecoReferencia:item.referencia||"",valorCompraCentavos:item.valor??null,
-    pagamentoInicial:item.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:item.resultadoPagamento||"",
-    formaPagamento:item.formaPagamento||"",caixinhaCentavos:item.caixinha||0,observacao:item.observacaoFinal||"",
-    observacaoEntrega:item.observacaoEntrega||"",realizada:!!item.realizada,sincronizacao:"SINCRONIZADA",
-    pwaLocalId:item.localId,atualizadoEm:serverTimestamp()
-  };
-  if(!item.firestoreId)data.criadoEm=serverTimestamp();
-  await runTransaction(firestore,async tx=>{
-    const snap=await tx.get(ref);
-    if(snap.exists()&&snap.data().pwaLocalId!==item.localId)throw new Error("COLISAO_ID");
-    tx.set(ref,data,{merge:true});
-  });
+  let id=item.firestoreId||candidateId(),saved=false,lastError;
+  for(let attempt=0;attempt<8&&!saved;attempt++){
+    const ref=doc(firestore,"entregas",id);
+    const data={
+      dia:item.dataEntrega||item.dia||"",predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
+      semEndereco:!!item.semEndereco,enderecoReferencia:item.referencia||"",valorCompraCentavos:item.valor??null,
+      pagamentoInicial:item.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:item.resultadoPagamento||"",
+      formaPagamento:item.formaPagamento||"",caixinhaCentavos:item.caixinha||0,observacao:item.observacaoFinal||"",
+      observacaoEntrega:item.observacaoEntrega||"",realizada:!!item.realizada,sincronizacao:"SINCRONIZADA",
+      pwaLocalId:item.localId,atualizadoEm:serverTimestamp()
+    };
+    if(!item.firestoreId)data.criadoEm=serverTimestamp();
+    try{
+      await runTransaction(firestore,async tx=>{
+        const snap=await tx.get(ref);
+        if(snap.exists()&&snap.data().pwaLocalId!==item.localId)throw new Error("COLISAO_ID");
+        tx.set(ref,data,{merge:true});
+      });
+      saved=true;
+    }catch(e){
+      lastError=e;
+      if(e.message!=="COLISAO_ID"||item.firestoreId)throw e;
+      id=candidateId();
+    }
+  }
+  if(!saved)throw lastError||new Error("Não foi possível reservar um ID.");
   return id;
 }
 export function disconnectFirebase(){unsubscribe?.();unsubscribe=null;firestore=null;readyPromise=null}

@@ -21,8 +21,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
+      - name: Check Firebase app configuration
+        run: test -f modo-entregador-android/app/google-services.json
       - name: Build isolated APK
-        run: gradle -p modo-entregador-android assembleDebug --stacktrace
+        run: gradle -p modo-entregador-android assembleDebug signingReport --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

@@ -11,9 +11,9 @@ const firebaseConfig = {
   messagingSenderId: "751451086790",
   appId: "1:751451086790:web:42bcb80f26758f04d95cc7"
 };
-let firestore, readyPromise, unsubscribe, unsubscribeConfig;
+let firestore, readyPromise, unsubscribe;
 
-export function connectFirebase({onRemote,onStatus,onConfig}) {
+export function connectFirebase({onRemote,onStatus}) {
   if (readyPromise) return readyPromise;
   readyPromise=(async()=>{
     try {
@@ -46,7 +46,6 @@ export function connectFirebase({onRemote,onStatus,onConfig}) {
       await signInAnonymously(auth);
       onStatus?.("Conectado ao Firebase");
       const ref=collection(firestore,"entregas");
-      unsubscribeConfig=onSnapshot(doc(firestore,"configuracoes","entregadorPublico"),snapshot=>{onConfig?.(snapshot.exists()?Number(snapshot.data().valorEntregaCentavos||0):0)},error=>onStatus?.("Falha ao ler configuração: "+(error.message||"erro").slice(0,90)));
       unsubscribe=onSnapshot(ref,snapshot=>{
         snapshot.docChanges().forEach(change=>{
           if(change.type==="removed")return;
@@ -107,4 +106,4 @@ export async function sendDelivery(item) {
   if(!saved)throw lastError||new Error("Não foi possível reservar um ID.");
   return id;
 }
-export function disconnectFirebase(){unsubscribe?.();unsubscribe=null;unsubscribeConfig?.();unsubscribeConfig=null;firestore=null;readyPromise=null}
+export function disconnectFirebase(){unsubscribe?.();unsubscribe=null;firestore=null;readyPromise=null}

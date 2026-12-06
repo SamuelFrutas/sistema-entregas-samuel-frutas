@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { initializeAppCheck, CustomProvider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
-import { getFirestore, collection, doc, onSnapshot, query, where, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, query, where, limit, getDocs, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAniT2jFCHtCXfKVmBuLN2rVXMLlMQzAJI",
@@ -70,10 +70,18 @@ export async function sendDelivery(item) {
   if(!firestore)throw new Error("Firebase ainda não conectado.");
   let id=item.firestoreId||null,saved=false,lastError;
   const deliveries=collection(firestore,"entregas");
+  // Firestore Web SDK não permite tx.get(query). Procura a entrega existente
+  // antes da transação e, dentro dela, lê apenas a referência do documento.
+  if(!id&&item.localId){
+    const identitySnap=await getDocs(query(deliveries,where("pwaLocalId","==",item.localId),limit(1)));
+    if(!identitySnap.empty)id=identitySnap.docs[0].id;
+  }
   for(let attempt=0;attempt<8&&!saved;attempt++){
     const candidate=id||candidateId();
     const data={
-      dia:item.dataEntrega||item.dia||"",...(Number(item.valorEntregaCentavos)>0?{valorEntregaCentavos:Number(item.valorEntregaCentavos)}:{}),predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
+      dia:item.dataEntrega||item.dia||"",
+      ...(Number(item.valorEntregaCentavos)>0?{valorEntregaCentavos:Number(item.valorEntregaCentavos)}:{}),
+      predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
       semEndereco:!!item.semEndereco,enderecoReferencia:item.referencia||"",valorCompraCentavos:item.valor??null,
       pagamentoInicial:item.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:item.resultadoPagamento||"",
       formaPagamento:item.formaPagamento||"",caixinhaCentavos:item.caixinha||0,observacao:item.observacaoFinal||"",
@@ -81,16 +89,9 @@ export async function sendDelivery(item) {
       pwaLocalId:item.localId,atualizadoEm:serverTimestamp()
     };
     if(!item.firestoreId)data.criadoEm=serverTimestamp();
+    const targetRef=doc(firestore,"entregas",candidate);
     try{
       id=await runTransaction(firestore,async tx=>{
-        // Reuse a prior remote write if the app closed before saving its ID locally.
-        let targetRef=item.firestoreId?doc(firestore,"entregas",item.firestoreId):null;
-        if(!targetRef){
-          const identityQuery=query(deliveries,where("pwaLocalId","==",item.localId),limit(1));
-          const identitySnap=await tx.get(identityQuery);
-          if(!identitySnap.empty)targetRef=identitySnap.docs[0].ref;
-        }
-        if(!targetRef)targetRef=doc(firestore,"entregas",candidate);
         const snap=await tx.get(targetRef);
         if(snap.exists()&&snap.data().pwaLocalId!==item.localId)throw new Error("COLISAO_ID");
         tx.set(targetRef,data,{merge:true});
@@ -99,7 +100,7 @@ export async function sendDelivery(item) {
       saved=true;
     }catch(e){
       lastError=e;
-      if(e.message!=="COLISAO_ID"||item.firestoreId)throw e;
+      if(e.message!=="COLISAO_ID"||item.firestoreId||attempt===7)throw e;
       id=null;
     }
   }

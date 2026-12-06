@@ -6,7 +6,7 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 
 ## Etapas
 - [x] 1. Auditoria técnica e definição segura da integração — CONCLUÍDA
-- [ ] 2. Aplicativo PWA com banco local e funcionamento offline
+- [ ] 2. Aplicativo PWA com banco local e funcionamento offline — EM DESENVOLVIMENTO (base criada; validação pendente)
 - [ ] 3. Integração e sincronização com Firestore
 - [ ] 4. Preparação do APK Android
 - [ ] 5. Testes finais e entrega
@@ -44,3 +44,12 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 ## Histórico
 - Branch criada: `feature/modo-entregador-pwa`
 - Nenhum arquivo do APK antigo, Dashboard ou regras Firebase foi alterado.
+
+## Etapa 2 — andamento
+- Criados `index.html`, `styles.css`, `app.js`, `manifest.webmanifest` e `sw.js` dentro de `modo-entregador/`.
+- Interface inicial permite cadastrar, editar, listar e finalizar entregas.
+- Persistência local implementada com IndexedDB; não depende de localStorage para os registros.
+- Manifesto e service worker adicionados para instalação e cache do aplicativo após o primeiro carregamento.
+- Registros novos ficam marcados como `sincronizacao: PENDENTE` e mantêm um identificador local separado do futuro ID do Firestore.
+- Nenhum dado demonstrativo foi incluído e nenhuma área protegida foi alterada.
+- A etapa ainda NÃO está concluída: falta validar o código em navegador/dispositivo, testar persistência após fechar/reabrir e testar o modo offline. A sincronização Firebase pertence à etapa 3.

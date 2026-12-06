@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, collection, doc, getDocs, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, query, where, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAniT2jFCHtCXfKVmBuLN2rVXMLlMQzAJI",
@@ -44,9 +44,10 @@ export function connectFirebase({onRemote,onStatus}) {
 function candidateId(){return String(-1-Math.floor(Math.random()*8000000000000000))}
 export async function sendDelivery(item) {
   if(!firestore)throw new Error("Firebase ainda não conectado.");
-  let id=item.firestoreId||candidateId(),saved=false,lastError;
+  let id=item.firestoreId||null,saved=false,lastError;
+  const deliveries=collection(firestore,"entregas");
   for(let attempt=0;attempt<8&&!saved;attempt++){
-    const ref=doc(firestore,"entregas",id);
+    const candidate=id||candidateId();
     const data={
       dia:item.dataEntrega||item.dia||"",predio:item.predio||"",bloco:item.bloco||"",apartamento:item.apartamento||"",
       semEndereco:!!item.semEndereco,enderecoReferencia:item.referencia||"",valorCompraCentavos:item.valor??null,
@@ -57,16 +58,25 @@ export async function sendDelivery(item) {
     };
     if(!item.firestoreId)data.criadoEm=serverTimestamp();
     try{
-      await runTransaction(firestore,async tx=>{
-        const snap=await tx.get(ref);
+      id=await runTransaction(firestore,async tx=>{
+        // Reuse a prior remote write if the app closed before saving its ID locally.
+        let targetRef=item.firestoreId?doc(firestore,"entregas",item.firestoreId):null;
+        if(!targetRef){
+          const identityQuery=query(deliveries,where("pwaLocalId","==",item.localId),limit(1));
+          const identitySnap=await tx.get(identityQuery);
+          if(!identitySnap.empty)targetRef=identitySnap.docs[0].ref;
+        }
+        if(!targetRef)targetRef=doc(firestore,"entregas",candidate);
+        const snap=await tx.get(targetRef);
         if(snap.exists()&&snap.data().pwaLocalId!==item.localId)throw new Error("COLISAO_ID");
-        tx.set(ref,data,{merge:true});
+        tx.set(targetRef,data,{merge:true});
+        return targetRef.id;
       });
       saved=true;
     }catch(e){
       lastError=e;
       if(e.message!=="COLISAO_ID"||item.firestoreId)throw e;
-      id=candidateId();
+      id=null;
     }
   }
   if(!saved)throw lastError||new Error("Não foi possível reservar um ID.");

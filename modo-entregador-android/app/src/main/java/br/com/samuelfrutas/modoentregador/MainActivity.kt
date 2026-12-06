@@ -1,6 +1,7 @@
 package br.com.samuelfrutas.modoentregador
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.os.Build
 import android.webkit.WebChromeClient
@@ -47,7 +48,17 @@ class MainActivity : Activity() {
                     return assetLoader.shouldInterceptRequest(request.url)
                 }
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean {
-                    return request.url.host != "appassets.androidplatform.net"
+                    if (request.url.host == "appassets.androidplatform.net") return false
+                    if (request.url.scheme == "https" || request.url.scheme == "http") {
+                        return try {
+                            startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                            true
+                        } catch (error: Exception) {
+                            Log.e("ModoEntregador", "Não foi possível abrir o link externo", error)
+                            true
+                        }
+                    }
+                    return true
                 }
             }
         }

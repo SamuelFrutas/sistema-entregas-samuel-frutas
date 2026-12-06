@@ -105,7 +105,7 @@ export async function sendDelivery(item) {
       saved=true;
     }catch(e){
       lastError=e;
-      if(e.message!=="COLISAO_ID"||item.firestoreId||attempt===7)throw e;
+      if(e.message!=="COLISAO_ID"||attempt===7)throw e;
       id=null;
     }
   }

@@ -6,7 +6,7 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 
 ## Etapas
 - [x] 1. Auditoria técnica e definição segura da integração — CONCLUÍDA
-- [ ] 2. Aplicativo PWA com banco local e funcionamento offline — IMPLEMENTAÇÃO AMPLIADA; validação em navegador/aparelho ainda pendente
+- [x] 2. Implementação do PWA, banco local e recursos operacionais — CÓDIGO IMPLEMENTADO; aceite em aparelho real pendente
 - [ ] 3. Integração e sincronização com Firestore
 - [ ] 4. Preparação do APK Android
 - [ ] 5. Testes finais e entrega
@@ -76,3 +76,16 @@ Não alterar `app/`, `dashboard/`, `firestore.rules` nem a configuração existe
 - [ ] Testar modo avião, reinício do aparelho e permanência dos registros locais.
 - [ ] Confirmar instalação PWA e abertura offline após primeiro carregamento.
 - [ ] Comparar e completar os recursos do protótipo que fazem parte do fluxo operacional antes de declarar paridade.
+
+
+## Fechamento da implementação da etapa 2
+- Tela de revisão adicionada: antes de gravar uma nova entrega ou alteração, o entregador confere endereço, observação, situação do pagamento e valor e confirma explicitamente.
+- Busca adicionada às listas de pendentes e realizadas, pesquisando endereço e observações.
+- Reordenação manual das entregas pendentes adicionada com setas; a nova ordem é persistida no IndexedDB.
+- Tela Meu Dia adicionada com caixinhas, quantidade de entregas, valor fixo de R$ 8,00 por entrega e total calculado, conforme a regra do protótipo.
+- Corrigido o parser de valores para aceitar entrada com vírgula decimal (ex.: 12,50) e ponto decimal (ex.: 12.50).
+- O formulário de nova entrega/edição mantém rascunho automático recuperável e solicita armazenamento persistente ao navegador.
+- Cache do service worker atualizado para v4.
+- Verificação estática realizada: sintaxe JavaScript aprovada por compilação; presença dos elementos de revisão, status de armazenamento e recuperação de rascunho confirmada.
+- Não foi possível executar teste real de navegador Android, instalação, modo avião, encerramento forçado ou reinício do aparelho neste ambiente. Esses testes de aceite ainda precisam ser realizados no dispositivo antes de declarar a etapa 2 validada em produção.
+- Recursos do protótipo não incluídos nesta etapa: menu expandido, tela informativa de sincronização, configuração do WhatsApp e palavra diária. A sincronização real permanece na etapa 3; nenhuma informação demonstrativa do protótipo foi importada.

@@ -8,6 +8,9 @@ import android.os.Build
 import android.webkit.WebChromeClient
 import android.webkit.JavascriptInterface
 import android.util.Log
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
@@ -23,6 +26,7 @@ import androidx.webkit.WebViewAssetLoader
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
+    private lateinit var nativeStorage: NativeStorageBridge
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,8 +47,10 @@ class MainActivity : Activity() {
             settings.allowContentAccess = true
             settings.javaScriptCanOpenWindowsAutomatically = false
             webChromeClient = WebChromeClient()
+            nativeStorage = NativeStorageBridge()
             addJavascriptInterface(NativeAppCheckBridge(), "NativeAppCheck")
             addJavascriptInterface(NativeWhatsAppBridge(), "NativeWhatsApp")
+            addJavascriptInterface(NativeStorageBridge(), "NativeStorage")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? {
                     return assetLoader.shouldInterceptRequest(request.url)
@@ -82,6 +88,106 @@ class MainActivity : Activity() {
     }
 
 
+
+
+    // Banco local durável do APK. A gravação da lista é transacional:
+    // ou todas as entregas são gravadas, ou nenhuma alteração é aplicada.
+    private inner class NativeStorageBridge {
+        private val helper = object : SQLiteOpenHelper(this@MainActivity, "modo_entregador.db", null, 1) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL("CREATE TABLE entregas (local_id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE exclusoes_pendentes (local_id TEXT PRIMARY KEY NOT NULL, firestore_id TEXT, criado_em INTEGER NOT NULL)")
+            }
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun loadAll(): String {
+            val result = org.json.JSONArray()
+            helper.readableDatabase.rawQuery("SELECT payload FROM entregas ORDER BY updated_at", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    try { result.put(org.json.JSONObject(cursor.getString(0))) }
+                    catch (error: Exception) { Log.e("ModoEntregador", "Registro SQLite inválido ignorado", error) }
+                }
+            }
+            return result.toString()
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun saveAll(json: String): Boolean {
+            return try {
+                val records = org.json.JSONArray(json)
+                val database = helper.writableDatabase
+                database.beginTransaction()
+                try {
+                    val keep = HashSet<String>()
+                    for (i in 0 until records.length()) {
+                        val item = records.getJSONObject(i)
+                        val localId = item.optString("localId").takeIf { it.isNotBlank() }
+                            ?: "migrado:" + item.optString("id", i.toString())
+                        item.put("localId", localId)
+                        val values = ContentValues().apply {
+                            put("local_id", localId)
+                            put("payload", item.toString())
+                            put("updated_at", System.currentTimeMillis())
+                        }
+                        database.insertWithOnConflict("entregas", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                        keep.add(localId)
+                    }
+                    if (keep.isEmpty()) database.delete("entregas", null, null)
+                    else {
+                        val placeholders = keep.joinToString(",") { "?" }
+                        database.delete("entregas", "local_id NOT IN ($placeholders)", keep.toTypedArray())
+                    }
+                    database.setTransactionSuccessful()
+                } finally { database.endTransaction() }
+                true
+            } catch (error: Exception) {
+                Log.e("ModoEntregador", "Falha ao persistir no SQLite", error)
+                false
+            }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun enqueueDeletion(localId: String, firestoreId: String?): Boolean {
+            if (localId.isBlank()) return false
+            return try {
+                val values = ContentValues().apply {
+                    put("local_id", localId)
+                    put("firestore_id", firestoreId)
+                    put("criado_em", System.currentTimeMillis())
+                }
+                helper.writableDatabase.insertWithOnConflict("exclusoes_pendentes", null, values, SQLiteDatabase.CONFLICT_REPLACE) > 0
+            } catch (error: Exception) {
+                Log.e("ModoEntregador", "Falha ao registrar exclusão pendente", error)
+                false
+            }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun pendingDeletions(): String {
+            val result = org.json.JSONArray()
+            helper.readableDatabase.rawQuery("SELECT local_id, firestore_id, criado_em FROM exclusoes_pendentes ORDER BY criado_em", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val item = org.json.JSONObject().put("localId", cursor.getString(0))
+                        .put("firestoreId", cursor.getString(1)).put("criadoEm", cursor.getLong(2))
+                    result.put(item)
+                }
+            }
+            return result.toString()
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun completeDeletion(localId: String): Boolean =
+            helper.writableDatabase.delete("exclusoes_pendentes", "local_id=?", arrayOf(localId)) > 0
+
+        fun close() = helper.close()
+    }
 
     private inner class NativeWhatsAppBridge {
         @JavascriptInterface
@@ -138,6 +244,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (::webView.isInitialized) webView.destroy()
+        if (::nativeStorage.isInitialized) nativeStorage.close()
         super.onDestroy()
     }
 }

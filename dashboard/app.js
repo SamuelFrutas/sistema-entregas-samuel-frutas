@@ -365,7 +365,7 @@ async function backfillDeliveryPayout(){
     const config=await getConfig();
     const cents=Number(config.valorEntregaCentavos||0);
     if(cents<=0)return;
-    const missing=currentDocs.filter(e=>Number(e.valorEntregaCentavos||0)!==cents);
+    const missing=currentDocs.filter(e=>e.dia===todayKey()&&Number(e.valorEntregaCentavos||0)!==cents);
     for(let i=0;i<missing.length;i+=450){
       const batch=db.batch();
       missing.slice(i,i+450).forEach(e=>{

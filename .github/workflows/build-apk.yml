@@ -3,7 +3,7 @@ name: Android Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/sqlite-sync-entregador]
 
 permissions:
   contents: read

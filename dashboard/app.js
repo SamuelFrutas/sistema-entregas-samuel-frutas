@@ -365,7 +365,7 @@ async function backfillDeliveryPayout(){
     const config=await getConfig();
     const cents=Number(config.valorEntregaCentavos||0);
     if(cents<=0)return;
-    const missing=currentDocs.filter(e=>e.valorEntregaCentavos==null||Number(e.valorEntregaCentavos)<=0);
+    const missing=currentDocs.filter(e=>Number(e.valorEntregaCentavos||0)!==cents);
     for(let i=0;i<missing.length;i+=450){
       const batch=db.batch();
       missing.slice(i,i+450).forEach(e=>{
@@ -559,11 +559,7 @@ function loadConfig(){return {valorEntregaCentavos:0};}
 async function getConfig(){
   try{
     const snap=await db.collection("configuracoes").doc("entregador").get();
-    const config=snap.exists?Object.assign({valorEntregaCentavos:0,mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"},snap.data()):Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});
-    try{
-      await db.collection("configuracoes").doc("entregadorPublico").set({valorEntregaCentavos:Number(config.valorEntregaCentavos||0),atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-    }catch(publishError){console.warn("Não foi possível publicar a taxa para o app do entregador:",publishError);}
-    return config;
+    return snap.exists?Object.assign({valorEntregaCentavos:0,mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"},snap.data()):Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});
   }catch(e){return Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});}
 }
 async function saveConfig(){
@@ -573,13 +569,10 @@ async function saveConfig(){
     const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();
     if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}
     await db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-    let publicConfigSaved=true;
-    try{await db.collection("configuracoes").doc("entregadorPublico").set({valorEntregaCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}
-    catch(publicError){publicConfigSaved=false;console.warn("Publique as regras Firestore atualizadas para liberar a taxa ao app do entregador.",publicError);}
     await backfillDeliveryPayout();
     document.querySelector("#currentValue").textContent=money(cents);
-    msg.textContent=publicConfigSaved?"Configuração salva no Firebase.":"Valor salvo. Falta publicar as regras Firestore para compartilhar com o app do entregador.";
-    msg.className=publicConfigSaved?"save-msg ok":"save-msg error";
+    msg.textContent="Configuração salva no Firebase.";
+    msg.className="save-msg ok";
   }catch(e){msg.textContent="Não foi possível salvar no Firebase.";msg.className="save-msg error";}
 }
 async function showSettings(){

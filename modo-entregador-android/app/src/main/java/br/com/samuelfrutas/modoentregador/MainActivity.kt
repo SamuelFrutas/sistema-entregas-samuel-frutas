@@ -11,7 +11,6 @@ import android.webkit.WebViewClient
 import android.webkit.ServiceWorkerController
 import android.webkit.ServiceWorkerClient
 import androidx.webkit.WebViewAssetLoader
-import java.io.ByteArrayInputStream
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -36,8 +35,7 @@ class MainActivity : Activity() {
                     return assetLoader.shouldInterceptRequest(request.url)
                 }
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean {
-                    return request.url.host != "appassets.androidplatform.net" &&
-                        request.url.scheme != "https"
+                    return request.url.host != "appassets.androidplatform.net"
                 }
             }
         }

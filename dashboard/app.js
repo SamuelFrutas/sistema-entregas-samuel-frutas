@@ -348,7 +348,7 @@ function stopListener(){if(entregasUnsub){entregasUnsub();entregasUnsub=null;}cu
 function startListener(){
   if(entregasUnsub)return;
   entregasUnsub=db.collection("entregas").onSnapshot(snap=>{
-    currentDocs=snap.docs.filter(d=>!["__config_entregador__","__config_repasse_entregador__"].includes(d.id)&&!["configuracao_entregador","configuracao_repasse_entregador"].includes(d.data().tipoDocumento)).map(d=>Object.assign({id:d.id},d.data()));
+    currentDocs=snap.docs.filter(d=>!["config_entregador_publico","config_repasse_entregador"].includes(d.id)&&!["configuracao_entregador","configuracao_repasse_entregador"].includes(d.data().tipoDocumento)).map(d=>Object.assign({id:d.id},d.data()));
     const status=document.querySelector(".status");
     if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
     renderCurrentPage();
@@ -369,7 +369,7 @@ async function backfillDeliveryPayout(){
     // Publica somente a taxa (sem a mensagem privada de cobrança) no documento
     // que o Modo Entregador já acompanha dentro da coleção entregas.
     // A configuração original continua protegida em configuracoes/entregador.
-    const configRef=db.collection("entregas").doc("__config_entregador__");
+    const configRef=db.collection("entregas").doc("config_entregador_publico");
     const configSnap=await configRef.get();
     const published=configSnap.exists?configSnap.data():null;
     if(!published||published.tipoDocumento!=="configuracao_entregador"||Number(published.valorEntregaCentavos)!==cents){
@@ -586,14 +586,14 @@ function firebaseErrorDetails(error){
   return code+": "+message;
 }
 async function getDeliveryPayoutConfig(){
-  const snap=await db.collection("entregas").doc("__config_repasse_entregador__").get();
+  const snap=await db.collection("entregas").doc("config_repasse_entregador").get();
   return snap.exists?Number(snap.data().valorRepasseEntregadorCentavos||0):0;
 }
 async function saveDeliveryPayoutConfig(){
   const cents=parseMoney(document.querySelector("#valorRepasseEntregador").value),msg=document.querySelector("#savePayoutMsg");
   if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
   try{
-    const ref=db.collection("entregas").doc("__config_repasse_entregador__");
+    const ref=db.collection("entregas").doc("config_repasse_entregador");
     await ref.set({tipoDocumento:"configuracao_repasse_entregador",valorRepasseEntregadorCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
     const saved=await ref.get();
     if(!saved.exists||Number(saved.data().valorRepasseEntregadorCentavos)!==cents)throw new Error("O Firebase não confirmou o valor gravado.");
@@ -613,8 +613,8 @@ async function saveConfig(){
   let etapa="configuracoes/entregador";
   try{
     await db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-    etapa="entregas/__config_entregador__";
-    await db.collection("entregas").doc("__config_entregador__").set({tipoDocumento:"configuracao_entregador",valorEntregaCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    etapa="entregas/config_entregador_publico";
+    await db.collection("entregas").doc("config_entregador_publico").set({tipoDocumento:"configuracao_entregador",valorEntregaCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
     document.querySelector("#currentValue").textContent=money(cents);
     msg.textContent="Configuração salva nos dois locais do Firebase.";msg.className="save-msg ok";
     backfillDeliveryPayout().catch(e=>console.error("Falha ao atualizar entregas antigas:",e));

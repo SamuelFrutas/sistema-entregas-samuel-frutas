@@ -348,7 +348,7 @@ function stopListener(){if(entregasUnsub){entregasUnsub();entregasUnsub=null;}cu
 function startListener(){
   if(entregasUnsub)return;
   entregasUnsub=db.collection("entregas").onSnapshot(snap=>{
-    currentDocs=snap.docs.filter(d=>d.id!=="__config_entregador__"&&d.data().tipoDocumento!=="configuracao_entregador").map(d=>Object.assign({id:d.id},d.data()));
+    currentDocs=snap.docs.filter(d=>!["__config_entregador__","__config_repasse_entregador__"].includes(d.id)&&!["configuracao_entregador","configuracao_repasse_entregador"].includes(d.data().tipoDocumento)).map(d=>Object.assign({id:d.id},d.data()));
     const status=document.querySelector(".status");
     if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
     renderCurrentPage();

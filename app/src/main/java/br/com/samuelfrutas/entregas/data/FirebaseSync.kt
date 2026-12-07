@@ -150,19 +150,41 @@ class FirebaseSync(
                 onDone(null)
                 return@ensureAuth
             }
+
+            // A taxa atual é publicada pelo Dashboard neste documento próprio.
+            // Ele não possui o campo "dia", portanto a consulta antiga não o encontra.
             firestore.collection("entregas")
-                .whereEqualTo("dia", dia)
-                .limit(50)
+                .document("__config_entregador__")
                 .get()
-                .addOnSuccessListener { snap ->
-                    val valor = snap.documents
-                        .firstNotNullOfOrNull { it.getLong("valorEntregaCentavos") }
-                    onDone(valor)
+                .addOnSuccessListener { config ->
+                    val valorConfigurado = config.getLong("valorEntregaCentavos")
+                    if (config.exists() && valorConfigurado != null) {
+                        onDone(valorConfigurado)
+                    } else {
+                        buscarValorNasEntregasDoDia(dia, onDone)
+                    }
                 }
                 .addOnFailureListener {
-                    onDone(null)
+                    // Compatibilidade com documentos antigos que já guardam a taxa
+                    // individualmente em cada entrega do dia.
+                    buscarValorNasEntregasDoDia(dia, onDone)
                 }
         }
+    }
+
+    private fun buscarValorNasEntregasDoDia(dia: String, onDone: (Long?) -> Unit) {
+        firestore.collection("entregas")
+            .whereEqualTo("dia", dia)
+            .limit(50)
+            .get()
+            .addOnSuccessListener { snap ->
+                val valor = snap.documents
+                    .firstNotNullOfOrNull { it.getLong("valorEntregaCentavos") }
+                onDone(valor)
+            }
+            .addOnFailureListener {
+                onDone(null)
+            }
     }
 
     fun sync(e: EntregaLocal, onDone: ((Boolean) -> Unit)? = null) {

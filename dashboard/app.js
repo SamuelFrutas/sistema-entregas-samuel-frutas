@@ -364,6 +364,22 @@ async function backfillDeliveryPayout(){
   try{
     const config=await getConfig();
     const cents=Number(config.valorEntregaCentavos||0);
+    if(!Number.isFinite(cents)||cents<0)return;
+
+    // Publica somente a taxa (sem a mensagem privada de cobrança) no documento
+    // que o Modo Entregador já acompanha dentro da coleção entregas.
+    // A configuração original continua protegida em configuracoes/entregador.
+    const configRef=db.collection("entregas").doc("__config_entregador__");
+    const configSnap=await configRef.get();
+    const published=configSnap.exists?configSnap.data():null;
+    if(!published||published.tipoDocumento!=="configuracao_entregador"||Number(published.valorEntregaCentavos)!==cents){
+      await configRef.set({
+        tipoDocumento:"configuracao_entregador",
+        valorEntregaCentavos:cents,
+        atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()
+      },{merge:true});
+    }
+
     if(cents<=0)return;
     const missing=currentDocs.filter(e=>e.dia===todayKey()&&Number(e.valorEntregaCentavos||0)!==cents);
     for(let i=0;i<missing.length;i+=450){
@@ -373,7 +389,9 @@ async function backfillDeliveryPayout(){
       });
       await batch.commit();
     }
-  }catch(e){}
+  }catch(e){
+    console.error("Falha ao publicar a taxa do entregador:",e);
+  }
 }
 function setActive(page){document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));}
 function setTitle(title){document.querySelector("#pageTitle").textContent=title;}

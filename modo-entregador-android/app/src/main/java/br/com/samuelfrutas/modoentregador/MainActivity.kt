@@ -155,6 +155,27 @@ class MainActivity : Activity() {
             override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
                 if (oldVersion < 2) {
                     db.execSQL("CREATE TABLE IF NOT EXISTS dias_trabalhados (dia TEXT PRIMARY KEY NOT NULL, criado_em INTEGER NOT NULL)")
+                    // Migra os dias presentes no banco anterior para que a retenção
+                    // comece corretamente sem descartar o histórico local na atualização.
+                    val workedDays = mutableSetOf<String>()
+                    db.rawQuery("SELECT payload FROM entregas", null).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            try {
+                                val item = JSONObject(cursor.getString(0))
+                                val day = item.optString("dia").ifBlank { item.optString("dataEntrega") }
+                                if (day.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) workedDays.add(day)
+                            } catch (error: Exception) {
+                                Log.e("ModoEntregador", "Registro antigo ignorado ao migrar dias trabalhados", error)
+                            }
+                        }
+                    }
+                    workedDays.sortedDescending().take(3).forEach { day ->
+                        val values = ContentValues().apply {
+                            put("dia", day)
+                            put("criado_em", System.currentTimeMillis())
+                        }
+                        db.insertWithOnConflict("dias_trabalhados", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+                    }
                 }
             }
         }

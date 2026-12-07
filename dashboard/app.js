@@ -348,7 +348,7 @@ function stopListener(){if(entregasUnsub){entregasUnsub();entregasUnsub=null;}cu
 function startListener(){
   if(entregasUnsub)return;
   entregasUnsub=db.collection("entregas").onSnapshot(snap=>{
-    currentDocs=snap.docs.filter(d=>d.id!=="__config_entregador__"&&d.data().tipoDocumento!=="configuracao_entregador").map(d=>Object.assign({id:d.id},d.data()));
+    currentDocs=snap.docs.filter(d=>!["__config_entregador__","__config_repasse_entregador__"].includes(d.id)&&!["configuracao_entregador","configuracao_repasse_entregador"].includes(d.data().tipoDocumento)).map(d=>Object.assign({id:d.id},d.data()));
     const status=document.querySelector(".status");
     if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
     renderCurrentPage();
@@ -580,26 +580,57 @@ async function getConfig(){
     return snap.exists?Object.assign({valorEntregaCentavos:0,mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"},snap.data()):Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});
   }catch(e){return Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});}
 }
+function firebaseErrorDetails(error){
+  const code=error&&error.code?String(error.code):"sem-codigo";
+  const message=error&&error.message?String(error.message):"Erro sem mensagem retornada pelo Firebase.";
+  return code+": "+message;
+}
+async function getDeliveryPayoutConfig(){
+  const snap=await db.collection("entregas").doc("__config_repasse_entregador__").get();
+  return snap.exists?Number(snap.data().valorRepasseEntregadorCentavos||0):0;
+}
+async function saveDeliveryPayoutConfig(){
+  const cents=parseMoney(document.querySelector("#valorRepasseEntregador").value),msg=document.querySelector("#savePayoutMsg");
+  if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
+  try{
+    const ref=db.collection("entregas").doc("__config_repasse_entregador__");
+    await ref.set({tipoDocumento:"configuracao_repasse_entregador",valorRepasseEntregadorCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    const saved=await ref.get();
+    if(!saved.exists||Number(saved.data().valorRepasseEntregadorCentavos)!==cents)throw new Error("O Firebase não confirmou o valor gravado.");
+    document.querySelector("#currentPayoutValue").textContent=money(cents);
+    msg.textContent="Repasse salvo e confirmado no Firebase.";msg.className="save-msg ok";
+  }catch(e){
+    console.error("Falha ao salvar repasse do entregador:",e);
+    msg.textContent="Falha ao salvar repasse: "+firebaseErrorDetails(e);
+    msg.className="save-msg error";
+  }
+}
 async function saveConfig(){
   const cents=parseMoney(document.querySelector("#valorEntrega").value),msg=document.querySelector("#saveMsg");
   if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
+  const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();
+  if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}
+  let etapa="configuracoes/entregador";
   try{
-    const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();
-    if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}
     await db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    etapa="entregas/__config_entregador__";
     await db.collection("entregas").doc("__config_entregador__").set({tipoDocumento:"configuracao_entregador",valorEntregaCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-    await backfillDeliveryPayout();
     document.querySelector("#currentValue").textContent=money(cents);
-    msg.textContent="Configuração salva no Firebase.";
-    msg.className="save-msg ok";
-  }catch(e){msg.textContent="Não foi possível salvar no Firebase.";msg.className="save-msg error";}
-}
-async function showSettings(){
+    msg.textContent="Configuração salva nos dois locais do Firebase.";msg.className="save-msg ok";
+    backfillDeliveryPayout().catch(e=>console.error("Falha ao atualizar entregas antigas:",e));
+  }catch(e){
+    console.error("Falha ao salvar configuração em "+etapa,e);
+    msg.textContent="Falha em "+etapa+": "+firebaseErrorDetails(e);
+    msg.className="save-msg error";
+  }
+}async function showSettings(){
   setActive("settings");setTitle("Configurações");const c=await getConfig();
-  document.querySelector("#content").innerHTML='<div class="page-head"><div><small>CONFIGURAÇÕES</small><h2>Entregador</h2><p>Defina quanto o entregador recebe por cada entrega e controle a mensagem enviada na cobrança.</p></div></div><div class="settings-grid"><article class="panel settings-card"><div class="setting-icon">R$</div><div><small>VALOR POR ENTREGA</small><h3>Pagamento do entregador</h3><p>Este valor será usado no cálculo do total a pagar. Não altera o valor da compra do cliente.</p></div><label class="field"><span>Valor por entrega</span><input id="valorEntrega" inputmode="decimal" placeholder="0,00" value="'+(c.valorEntregaCentavos?(c.valorEntregaCentavos/100).toLocaleString("pt-BR",{minimumFractionDigits:2}):"")+'"></label><div style="height:1px;background:rgba(91,154,255,.15);margin:8px 0 2px"></div><div><small>MENSAGEM DE COBRANÇA</small><h3>WhatsApp do cliente</h3><p>Use <b>{{valor}}</b> no lugar onde o valor da compra deve aparecer.</p></div><label class="field"><span>Mensagem enviada</span><textarea id="mensagemCobranca" rows="4" placeholder="Total do investimento na sua saúde : {{valor}}">'+esc(c.mensagemCobranca||"Total do investimento na sua saúde : {{valor}}")+'</textarea></label><button class="primary" id="saveConfig">SALVAR CONFIGURAÇÃO</button><div id="saveMsg" class="save-msg"></div></article><article class="panel info-card"><small>SISTEMA</small><h3>Conta do responsável</h3><p>Esta área controla as configurações do Dashboard.</p><button class="primary" id="logoutButton">SAIR DO SISTEMA</button><div class="preview"><small>VALOR ATUAL</small><strong id="currentValue">'+money(c.valorEntregaCentavos)+'</strong></div></article></div>';
-  document.querySelector("#saveConfig").onclick=saveConfig;document.querySelector("#logoutButton").onclick=logout;
+  let payout=0;try{payout=await getDeliveryPayoutConfig();}catch(e){console.error("Falha ao carregar repasse:",e);}
+  document.querySelector("#content").innerHTML='<div class="page-head"><div><small>CONFIGURAÇÕES</small><h2>Entregador</h2><p>Configure a taxa atual, o repasse do entregador e a mensagem de cobrança.</p></div></div><div class="settings-grid"><article class="panel settings-card"><div class="setting-icon">R$</div><div><small>REPASSE DO ENTREGADOR</small><h3>Quanto o entregador recebe por entrega</h3><p>Valor independente, salvo em documento próprio para leitura pelo APK.</p></div><label class="field"><span>Repasse por entrega</span><input id="valorRepasseEntregador" inputmode="decimal" placeholder="0,00" value="'+(payout?(payout/100).toLocaleString("pt-BR",{minimumFractionDigits:2}):"")+'"></label><button class="primary" id="savePayoutConfig">SALVAR REPASSE DO ENTREGADOR</button><div id="savePayoutMsg" class="save-msg"></div><div class="preview"><small>REPASSE SALVO</small><strong id="currentPayoutValue">'+money(payout)+'</strong></div><div style="height:1px;background:rgba(91,154,255,.15);margin:14px 0"></div><div class="setting-icon">R$</div><div><small>VALOR POR ENTREGA</small><h3>Taxa atual</h3><p>Configuração atual e mensagem enviada na cobrança; mantidas como já estavam.</p></div><label class="field"><span>Valor por entrega</span><input id="valorEntrega" inputmode="decimal" placeholder="0,00" value="'+(c.valorEntregaCentavos?(c.valorEntregaCentavos/100).toLocaleString("pt-BR",{minimumFractionDigits:2}):"")+'"></label><div style="height:1px;background:rgba(91,154,255,.15);margin:8px 0 2px"></div><div><small>MENSAGEM DE COBRANÇA</small><h3>WhatsApp do cliente</h3><p>Use <b>{{valor}}</b> no lugar onde o valor da compra deve aparecer.</p></div><label class="field"><span>Mensagem enviada</span><textarea id="mensagemCobranca" rows="4" placeholder="Total do investimento na sua saúde : {{valor}}">'+esc(c.mensagemCobranca||"Total do investimento na sua saúde : {{valor}}")+'</textarea></label><button class="primary" id="saveConfig">SALVAR CONFIGURAÇÃO</button><div id="saveMsg" class="save-msg"></div></article><article class="panel info-card"><small>SISTEMA</small><h3>Conta do responsável</h3><p>Esta área controla as configurações do Dashboard.</p><button class="primary" id="logoutButton">SAIR DO SISTEMA</button><div class="preview"><small>VALOR ATUAL</small><strong id="currentValue">'+money(c.valorEntregaCentavos)+'</strong></div></article></div>';
+  document.querySelector("#savePayoutConfig").onclick=saveDeliveryPayoutConfig;
+  document.querySelector("#saveConfig").onclick=saveConfig;
+  document.querySelector("#logoutButton").onclick=logout;
 }
-
 function renderCurrentPage(){
   const page=document.querySelector("[data-page].active")?.dataset.page||"home";
   if(page==="home")renderHomeData();

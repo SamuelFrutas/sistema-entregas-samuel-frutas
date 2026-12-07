@@ -560,11 +560,29 @@ async function getConfig(){
   try{const snap=await db.collection("configuracoes").doc("entregador").get();return snap.exists?Object.assign({valorEntregaCentavos:0,mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"},snap.data()):Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});}
   catch(e){return Object.assign(loadConfig(),{mensagemCobranca:"Total do investimento na sua saúde : {{valor}}"});}
 }
+function firebaseErrorDetails(error){
+  const code=error&&error.code?String(error.code):"sem-codigo";
+  const message=error&&error.message?String(error.message):"Erro sem mensagem retornada pelo Firebase.";
+  return code+": "+message;
+}
 async function saveConfig(){
   const cents=parseMoney(document.querySelector("#valorEntrega").value),msg=document.querySelector("#saveMsg");
   if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
-  try{const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}const atualizadoEm=firebase.firestore.FieldValue.serverTimestamp();await Promise.all([db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm},{merge:true}),db.collection("entregas").doc("__config_entregador__").set({tipoDocumento:"configuracao_entregador",valorEntregaCentavos:cents,atualizadoEm},{merge:true})]);await backfillDeliveryPayout();document.querySelector("#currentValue").textContent=money(cents);msg.textContent="Configuração salva no Firebase.";msg.className="save-msg ok";}
-  catch(e){msg.textContent="Não foi possível salvar no Firebase.";msg.className="save-msg error";}
+  const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();
+  if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}
+  let etapa="configuracoes/entregador";
+  try{
+    await db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    etapa="entregas/__config_entregador__ (cópia de leitura do APK)";
+    await db.collection("entregas").doc("__config_entregador__").set({tipoDocumento:"configuracao_entregador",valorEntregaCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    document.querySelector("#currentValue").textContent=money(cents);
+    msg.textContent="Configuração salva nos dois locais do Firebase.";msg.className="save-msg ok";
+    backfillDeliveryPayout().catch(e=>console.error("Falha ao atualizar valores das entregas antigas:",e));
+  }catch(e){
+    console.error("Falha ao salvar configuração do entregador em "+etapa,e);
+    msg.textContent="Falha em "+etapa+": "+firebaseErrorDetails(e);
+    msg.className="save-msg error";
+  }
 }
 async function getDeliveryPayoutConfig(){
   try{const snap=await db.collection("entregas").doc("__config_repasse_entregador__").get();return snap.exists?Number(snap.data().valorRepasseEntregadorCentavos||0):0;}
@@ -572,13 +590,19 @@ async function getDeliveryPayoutConfig(){
 }
 async function saveDeliveryPayoutConfig(){
   const cents=parseMoney(document.querySelector("#valorRepasseEntregador").value),msg=document.querySelector("#savePayoutMsg");
-  if(cents===null||cents<0){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
+  if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
   try{
-    const atualizadoEm=firebase.firestore.FieldValue.serverTimestamp();
-    await db.collection("entregas").doc("__config_repasse_entregador__").set({tipoDocumento:"configuracao_repasse_entregador",valorRepasseEntregadorCentavos:cents,atualizadoEm},{merge:true});
+    const ref=db.collection("entregas").doc("__config_repasse_entregador__");
+    await ref.set({tipoDocumento:"configuracao_repasse_entregador",valorRepasseEntregadorCentavos:cents,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    const saved=await ref.get();
+    if(!saved.exists||Number(saved.data().valorRepasseEntregadorCentavos)!==cents)throw new Error("O Firebase não confirmou o valor gravado.");
     document.querySelector("#currentPayoutValue").textContent=money(cents);
-    msg.textContent="Valor do entregador salvo com sucesso.";msg.className="save-msg ok";
-  }catch(e){msg.textContent="Não foi possível salvar o valor do entregador.";msg.className="save-msg error";}
+    msg.textContent="Valor do entregador salvo e confirmado no Firebase.";msg.className="save-msg ok";
+  }catch(e){
+    console.error("Falha ao salvar repasse do entregador:",e);
+    msg.textContent="Falha ao salvar repasse: "+firebaseErrorDetails(e);
+    msg.className="save-msg error";
+  }
 }
 async function showSettings(){
   setActive("settings");setTitle("Configurações");const c=await getConfig();c.valorRepasseEntregadorCentavos=await getDeliveryPayoutConfig();

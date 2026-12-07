@@ -105,7 +105,7 @@ class MainActivity : Activity() {
                 listener?.remove()
                 // Leitura direta do documento público de configuração, além do listener da coleção.
                 // O painel publica aqui somente a taxa; a mensagem privada permanece em configuracoes/entregador.
-                firestore.collection("entregas").document("__config_repasse_entregador__").get()
+                firestore.collection("entregas").document("config_repasse_entregador").get()
                     .addOnSuccessListener { configDoc ->
                         if (configDoc.exists()) {
                             val configData = configDoc.data ?: emptyMap()
@@ -134,7 +134,7 @@ class MainActivity : Activity() {
                     snapshot?.documentChanges?.forEach{change->
                         if(change.type==com.google.firebase.firestore.DocumentChange.Type.REMOVED)return@forEach
                         val doc=change.document;val d=doc.data
-                        if(doc.id=="__config_entregador__"||d["tipoDocumento"]=="configuracao_entregador"){
+                        if(doc.id=="config_entregador_publico"||d["tipoDocumento"]=="configuracao_entregador"){
                             val cfg=JSONObject().put("tipoDocumento","configuracao_entregador").put("firestoreId",doc.id).put("valorEntregaCentavos",(d["valorEntregaCentavos"] as? Number)?.toLong()?:0)
                             webView.post{webView.evaluateJavascript("window.__nativeFirebaseRemote && window.__nativeFirebaseRemote(${JSONObject.quote(cfg.toString())})",null)};return@forEach
                         }
@@ -155,10 +155,10 @@ class MainActivity : Activity() {
             if(auth.currentUser!=null)start() else auth.signInAnonymously().addOnSuccessListener{start()}.addOnFailureListener{e->Log.e("ModoEntregador","Autenticação Firebase",e);callback(callbackId,null,"AUTH: ${e.message}");status("Falha na autenticação: ${e.message}")}
         }
         @JavascriptInterface fun getDeliveryConfig(callbackId:String){
-            firestore.collection("entregas").document("__config_entregador__").get()
+            firestore.collection("entregas").document("config_entregador_publico").get()
                 .addOnSuccessListener { document ->
                     if (!document.exists()) {
-                        callback(callbackId, null, "CONFIG_NOT_FOUND: o painel ainda não publicou o repasse em entregas/__config_repasse_entregador__.")
+                        callback(callbackId, null, "CONFIG_NOT_FOUND: o painel ainda não publicou o repasse em entregas/config_repasse_entregador.")
                         return@addOnSuccessListener
                     }
                     val data = document.data ?: emptyMap()

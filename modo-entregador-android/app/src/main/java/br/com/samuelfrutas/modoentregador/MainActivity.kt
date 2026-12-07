@@ -146,12 +146,17 @@ class MainActivity : Activity() {
     // ou todas as entregas são gravadas, ou nenhuma alteração é aplicada.
     private inner class NativeStorageBridge {
         private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
-        private val helper = object : SQLiteOpenHelper(this@MainActivity, "modo_entregador.db", null, 1) {
+        private val helper = object : SQLiteOpenHelper(this@MainActivity, "modo_entregador.db", null, 2) {
             override fun onCreate(db: SQLiteDatabase) {
                 db.execSQL("CREATE TABLE entregas (local_id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE exclusoes_pendentes (local_id TEXT PRIMARY KEY NOT NULL, firestore_id TEXT, criado_em INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE dias_trabalhados (dia TEXT PRIMARY KEY NOT NULL, criado_em INTEGER NOT NULL)")
             }
-            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                if (oldVersion < 2) {
+                    db.execSQL("CREATE TABLE IF NOT EXISTS dias_trabalhados (dia TEXT PRIMARY KEY NOT NULL, criado_em INTEGER NOT NULL)")
+                }
+            }
         }
 
         private fun respond(callbackId: String, value: String?, error: String? = null) {
@@ -164,6 +169,65 @@ class MainActivity : Activity() {
                     "window.__nativeStorageResolve && window.__nativeStorageResolve(${JSONObject.quote(callbackId)}, $valueJs, $errorJs)",
                     null
                 )
+            }
+        }
+
+        private fun applyRetention(database: SQLiteDatabase): List<String> {
+            val workedDays = mutableListOf<String>()
+            database.rawQuery("SELECT dia FROM dias_trabalhados ORDER BY dia DESC LIMIT 3", null).use { cursor ->
+                while (cursor.moveToNext()) workedDays.add(cursor.getString(0))
+            }
+            if (workedDays.size < 3) return emptyList()
+
+            val cutoff = workedDays.last()
+            val retiredIds = mutableListOf<String>()
+            database.rawQuery("SELECT local_id, payload FROM entregas", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val localId = cursor.getString(0)
+                    try {
+                        val item = JSONObject(cursor.getString(1))
+                        val day = item.optString("dia").ifBlank { item.optString("dataEntrega") }
+                        val sync = item.optString("sync")
+                        val syncStatus = item.optString("sincronizacao")
+                        val pending = sync == "PENDENTE" || syncStatus == "PENDENTE"
+                        val synced = (sync == "SINCRONIZADA" || syncStatus == "SINCRONIZADA") && !pending
+                        if (day.isNotBlank() && day < cutoff && synced) retiredIds.add(localId)
+                    } catch (error: Exception) {
+                        Log.e("ModoEntregador", "Registro inválido preservado durante retenção", error)
+                    }
+                }
+            }
+            retiredIds.forEach { database.delete("entregas", "local_id=?", arrayOf(it)) }
+            database.delete("dias_trabalhados", "dia < ?", arrayOf(cutoff))
+            return retiredIds
+        }
+
+        @JavascriptInterface
+        fun registerWorkday(day: String, callbackId: String) {
+            executor.execute {
+                try {
+                    if (!day.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+                        throw IllegalArgumentException("Data de trabalho inválida.")
+                    }
+                    val database = helper.writableDatabase
+                    database.beginTransaction()
+                    var retired: List<String> = emptyList()
+                    try {
+                        val values = ContentValues().apply {
+                            put("dia", day)
+                            put("criado_em", System.currentTimeMillis())
+                        }
+                        database.insertWithOnConflict("dias_trabalhados", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+                        retired = applyRetention(database)
+                        database.setTransactionSuccessful()
+                    } finally {
+                        database.endTransaction()
+                    }
+                    respond(callbackId, org.json.JSONArray(retired).toString())
+                } catch (error: Exception) {
+                    Log.e("ModoEntregador", "Falha ao registrar dia trabalhado", error)
+                    respond(callbackId, null, error.message ?: "Falha ao registrar dia trabalhado")
+                }
             }
         }
 
@@ -199,8 +263,17 @@ class MainActivity : Activity() {
                         put("payload", item.toString())
                         put("updated_at", System.currentTimeMillis())
                     }
-                    helper.writableDatabase.insertWithOnConflict("entregas", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-                    respond(callbackId, "true")
+                    val database = helper.writableDatabase
+                    database.beginTransaction()
+                    val retired: List<String>
+                    try {
+                        database.insertWithOnConflict("entregas", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                        retired = applyRetention(database)
+                        database.setTransactionSuccessful()
+                    } finally {
+                        database.endTransaction()
+                    }
+                    respond(callbackId, org.json.JSONArray(retired).toString())
                 } catch (error: Exception) {
                     Log.e("ModoEntregador", "Falha ao atualizar entrega no SQLite", error)
                     respond(callbackId, null, error.message ?: "Falha ao atualizar entrega")
@@ -215,6 +288,7 @@ class MainActivity : Activity() {
                     val records = org.json.JSONArray(json)
                     val database = helper.writableDatabase
                     database.beginTransaction()
+                    var retired: List<String> = emptyList()
                     try {
                         database.delete("entregas", null, null)
                         for (i in 0 until records.length()) {
@@ -229,9 +303,10 @@ class MainActivity : Activity() {
                             }
                             database.insertOrThrow("entregas", null, values)
                         }
+                        retired = applyRetention(database)
                         database.setTransactionSuccessful()
                     } finally { database.endTransaction() }
-                    respond(callbackId, "true")
+                    respond(callbackId, org.json.JSONArray(retired).toString())
                 } catch (error: Exception) {
                     Log.e("ModoEntregador", "Falha ao persistir no SQLite", error)
                     respond(callbackId, null, error.message ?: "Falha ao persistir no SQLite")

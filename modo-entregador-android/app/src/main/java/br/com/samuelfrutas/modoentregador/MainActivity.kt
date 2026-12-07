@@ -103,6 +103,32 @@ class MainActivity : Activity() {
         @JavascriptInterface fun connect(callbackId:String){
             val start:()->Unit={
                 listener?.remove()
+                // Leitura direta do documento público de configuração, além do listener da coleção.
+                // O painel publica aqui somente a taxa; a mensagem privada permanece em configuracoes/entregador.
+                firestore.collection("entregas").document("__config_entregador__").get()
+                    .addOnSuccessListener { configDoc ->
+                        if (configDoc.exists()) {
+                            val configData = configDoc.data ?: emptyMap()
+                            val cfg = JSONObject()
+                                .put("tipoDocumento", "configuracao_entregador")
+                                .put("firestoreId", configDoc.id)
+                                .put("valorEntregaCentavos", (configData["valorEntregaCentavos"] as? Number)?.toLong() ?: 0L)
+                            webView.post {
+                                if (!isFinishing && !isDestroyed) {
+                                    webView.evaluateJavascript(
+                                        "window.__nativeFirebaseRemote && window.__nativeFirebaseRemote(${JSONObject.quote(cfg.toString())})",
+                                        null
+                                    )
+                                }
+                            }
+                        } else {
+                            Log.w("ModoEntregador", "Documento público da taxa de entrega ainda não existe.")
+                        }
+                    }
+                    .addOnFailureListener { error ->
+                        Log.e("ModoEntregador", "Falha ao consultar taxa de entrega", error)
+                        status("Não foi possível carregar o valor por entrega: ${error.message}")
+                    }
                 listener=firestore.collection("entregas").addSnapshotListener{snapshot,error->
                     if(error!=null){Log.e("ModoEntregador","Listener Firestore",error);status("Falha ao receber: ${error.code.name}: ${error.message}");return@addSnapshotListener}
                     snapshot?.documentChanges?.forEach{change->

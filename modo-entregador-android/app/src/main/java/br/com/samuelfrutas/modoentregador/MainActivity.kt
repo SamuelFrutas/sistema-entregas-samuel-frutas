@@ -154,6 +154,25 @@ class MainActivity : Activity() {
             }
             if(auth.currentUser!=null)start() else auth.signInAnonymously().addOnSuccessListener{start()}.addOnFailureListener{e->Log.e("ModoEntregador","Autenticação Firebase",e);callback(callbackId,null,"AUTH: ${e.message}");status("Falha na autenticação: ${e.message}")}
         }
+        @JavascriptInterface fun getDeliveryConfig(callbackId:String){
+            firestore.collection("entregas").document("__config_entregador__").get()
+                .addOnSuccessListener { document ->
+                    if (!document.exists()) {
+                        callback(callbackId, null, "CONFIG_NOT_FOUND: o painel ainda não publicou a taxa em entregas/__config_entregador__.")
+                        return@addOnSuccessListener
+                    }
+                    val data = document.data ?: emptyMap()
+                    val config = JSONObject()
+                        .put("tipoDocumento", "configuracao_entregador")
+                        .put("firestoreId", document.id)
+                        .put("valorEntregaCentavos", (data["valorEntregaCentavos"] as? Number)?.toLong() ?: 0L)
+                    callback(callbackId, config.toString())
+                }
+                .addOnFailureListener { error ->
+                    Log.e("ModoEntregador", "Falha ao buscar configuração pública da taxa", error)
+                    callback(callbackId, null, "CONFIG_READ_FAILED: ${error.message}")
+                }
+        }
         @JavascriptInterface fun sendDelivery(json:String,callbackId:String){
             try{
                 val item=JSONObject(json);val localId=item.optString("localId");if(localId.isBlank())throw IllegalArgumentException("Entrega sem identificador local.")

@@ -105,12 +105,12 @@ class MainActivity : Activity() {
                 listener?.remove()
                 // Leitura direta do documento público de configuração, além do listener da coleção.
                 // O painel publica aqui somente a taxa; a mensagem privada permanece em configuracoes/entregador.
-                firestore.collection("entregas").document("__config_entregador__").get()
+                firestore.collection("entregas").document("__config_repasse_entregador__").get()
                     .addOnSuccessListener { configDoc ->
                         if (configDoc.exists()) {
                             val configData = configDoc.data ?: emptyMap()
                             val cfg = JSONObject()
-                                .put("tipoDocumento", "configuracao_entregador")
+                                .put("tipoDocumento", "configuracao_repasse_entregador")
                                 .put("firestoreId", configDoc.id)
                                 .put("valorEntregaCentavos", (configData["valorEntregaCentavos"] as? Number)?.toLong() ?: 0L)
                             webView.post {
@@ -158,14 +158,14 @@ class MainActivity : Activity() {
             firestore.collection("entregas").document("__config_entregador__").get()
                 .addOnSuccessListener { document ->
                     if (!document.exists()) {
-                        callback(callbackId, null, "CONFIG_NOT_FOUND: o painel ainda não publicou a taxa em entregas/__config_entregador__.")
+                        callback(callbackId, null, "CONFIG_NOT_FOUND: o painel ainda não publicou o repasse em entregas/__config_repasse_entregador__.")
                         return@addOnSuccessListener
                     }
                     val data = document.data ?: emptyMap()
                     val config = JSONObject()
                         .put("tipoDocumento", "configuracao_entregador")
                         .put("firestoreId", document.id)
-                        .put("valorEntregaCentavos", (data["valorEntregaCentavos"] as? Number)?.toLong() ?: 0L)
+                        .put("valorRepasseEntregadorCentavos", (data["valorRepasseEntregadorCentavos"] as? Number)?.toLong() ?: 0L)
                     callback(callbackId, config.toString())
                 }
                 .addOnFailureListener { error ->

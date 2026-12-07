@@ -17,11 +17,11 @@ let nativeFirebaseSequence=0;const nativeFirebasePending=new Map();let nativeFir
 window.__nativeFirebaseResolve=(id,value,error)=>{const p=nativeFirebasePending.get(id);if(!p)return;nativeFirebasePending.delete(id);if(error)p.reject(new Error(error));else p.resolve(value)};
 window.__nativeFirebaseStatus=message=>nativeFirebaseStatusHandler?.(message);
 window.__nativeFirebaseRemote=raw=>{try{nativeFirebaseRemoteHandler?.(JSON.parse(raw))}catch(e){console.error("Registro Firebase nativo inválido",e)}};
-function nativeFirebaseCall(method,payload){return new Promise((resolve,reject)=>{if(!window.NativeFirebase?.[method]){reject(new Error("Ponte Firebase nativa indisponível."));return}const id="nativefs_"+(++nativeFirebaseSequence)+"_"+Date.now();nativeFirebasePending.set(id,{resolve,reject});try{if(method==="sendDelivery")window.NativeFirebase.sendDelivery(payload,id);else window.NativeFirebase.connect(id)}catch(e){nativeFirebasePending.delete(id);reject(e)}})}
+function nativeFirebaseCall(method,payload){return new Promise((resolve,reject)=>{if(!window.NativeFirebase?.[method]){reject(new Error("Ponte Firebase nativa indisponível."));return}const id="nativefs_"+(++nativeFirebaseSequence)+"_"+Date.now();nativeFirebasePending.set(id,{resolve,reject});try{if(method==="sendDelivery")window.NativeFirebase.sendDelivery(payload,id);else if(method==="getDeliveryConfig")window.NativeFirebase.getDeliveryConfig(id);else window.NativeFirebase.connect(id)}catch(e){nativeFirebasePending.delete(id);reject(e)}})}
 
 
 export function connectFirebase({onRemote,onStatus}) {
-  if(window.NativeFirebase){if(readyPromise)return readyPromise;nativeFirebaseRemoteHandler=onRemote;nativeFirebaseStatusHandler=onStatus;readyPromise=nativeFirebaseCall('connect').then(()=>true).catch(e=>{readyPromise=null;onStatus?.('Falha no Firebase nativo: '+(e.message||'erro'));throw e});return readyPromise}
+  if(window.NativeFirebase){if(readyPromise)return readyPromise;nativeFirebaseRemoteHandler=onRemote;nativeFirebaseStatusHandler=onStatus;readyPromise=nativeFirebaseCall('connect').then(async()=>{try{const raw=await nativeFirebaseCall('getDeliveryConfig');if(raw)onRemote?.(JSON.parse(raw))}catch(error){onStatus?.('Não foi possível carregar o valor por entrega: '+(error.message||'erro'))}return true}).catch(e=>{readyPromise=null;onStatus?.('Falha no Firebase nativo: '+(e.message||'erro'));throw e});return readyPromise}
   if (readyPromise) return readyPromise;
   readyPromise=(async()=>{
     try {

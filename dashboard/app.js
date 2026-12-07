@@ -348,7 +348,7 @@ function stopListener(){if(entregasUnsub){entregasUnsub();entregasUnsub=null;}cu
 function startListener(){
   if(entregasUnsub)return;
   entregasUnsub=db.collection("entregas").onSnapshot(snap=>{
-    currentDocs=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+    currentDocs=snap.docs.filter(d=>d.id!=="__config_entregador__"&&d.data().tipoDocumento!=="configuracao_entregador").map(d=>Object.assign({id:d.id},d.data()));
     const status=document.querySelector(".status");
     if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
     renderCurrentPage();
@@ -563,7 +563,7 @@ async function getConfig(){
 async function saveConfig(){
   const cents=parseMoney(document.querySelector("#valorEntrega").value),msg=document.querySelector("#saveMsg");
   if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
-  try{const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}await db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});await backfillDeliveryPayout();document.querySelector("#currentValue").textContent=money(cents);msg.textContent="Configuração salva no Firebase.";msg.className="save-msg ok";}
+  try{const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}const atualizadoEm=firebase.firestore.FieldValue.serverTimestamp();await Promise.all([db.collection("configuracoes").doc("entregador").set({valorEntregaCentavos:cents,mensagemCobranca,atualizadoEm},{merge:true}),db.collection("entregas").doc("__config_entregador__").set({tipoDocumento:"configuracao_entregador",valorEntregaCentavos:cents,atualizadoEm},{merge:true})]);await backfillDeliveryPayout();document.querySelector("#currentValue").textContent=money(cents);msg.textContent="Configuração salva no Firebase.";msg.className="save-msg ok";}
   catch(e){msg.textContent="Não foi possível salvar no Firebase.";msg.className="save-msg error";}
 }
 async function showSettings(){

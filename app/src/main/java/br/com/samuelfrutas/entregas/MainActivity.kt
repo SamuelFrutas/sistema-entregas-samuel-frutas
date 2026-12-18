@@ -873,6 +873,19 @@ class MainActivity : Activity() {
             pending()
         }, 14)
 
+        add(danger("EXCLUIR ENTREGA") {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Excluir entrega?")
+                .setMessage("Essa entrega será removida do aparelho e não poderá ser recuperada.")
+                .setNegativeButton("CANCELAR", null)
+                .setPositiveButton("EXCLUIR") { _, _ ->
+                    db.excluirLocalPendente(e.id)
+                    firebaseSync.delete(e.id)
+                    pending()
+                }
+                .show()
+        }, 10)
+
     }
 
     private fun finish(e: EntregaLocal) {

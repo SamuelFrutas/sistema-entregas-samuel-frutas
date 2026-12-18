@@ -13,7 +13,7 @@ const firebaseConfig = {
 };
 let firestore, readyPromise, unsubscribe;
 
-export function connectFirebase({onRemote,onStatus}) {
+export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}) {
   if (readyPromise) return readyPromise;
   readyPromise=(async()=>{
     try {
@@ -46,18 +46,30 @@ export function connectFirebase({onRemote,onStatus}) {
       await signInAnonymously(auth);
       onStatus?.("Conectado ao Firebase");
       const ref=collection(firestore,"entregas");
-      unsubscribe=onSnapshot(ref,snapshot=>{
+      unsubscribe=onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
         snapshot.docChanges().forEach(change=>{
-          if(change.type==="removed")return;
           const d=change.doc, v=d.data();
           if(d.id==="__config_entregador__"||v.tipoDocumento==="configuracao_entregador"){
-            onRemote?.({tipoDocumento:"configuracao_entregador",firestoreId:d.id,valorEntregaCentavos:v.valorEntregaCentavos??0});
+            if(change.type!=="removed")onRemote?.({tipoDocumento:"configuracao_entregador",firestoreId:d.id,valorEntregaCentavos:v.valorEntregaCentavos??0});
             return;
           }
           const id=Number(d.id);
           if(!Number.isSafeInteger(id)||id===0)return;
+          if(change.type==="removed"){
+            onRemoved?.(d.id);
+            return;
+          }
           onRemote?.({firestoreId:d.id,dia:v.dia||"",dataEntrega:v.dia||"",valorEntregaCentavos:v.valorEntregaCentavos??null,predio:v.predio||"",bloco:v.bloco||"",apartamento:v.apartamento||"",semEndereco:!!v.semEndereco,referencia:v.enderecoReferencia||"",valor:v.valorCompraCentavos??null,pagamentoInicial:v.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:v.resultadoPagamento||"",formaPagamento:v.formaPagamento||"",caixinha:v.caixinhaCentavos||0,observacaoEntrega:v.observacaoEntrega||"",observacaoFinal:v.observacao||"",realizada:!!v.realizada,dataConclusao:v.realizada?(v.atualizadoEm?.toDate?.().toISOString().slice(0,10)||v.dia||""):"",sincronizacao:"SINCRONIZADA",atualizadoEm:v.atualizadoEm?.toDate?.().toISOString()||"",criadoEm:v.criadoEm?.toDate?.().toISOString()||"",localId:v.pwaLocalId||"firestore:"+d.id});
         });
+        // Só reconciliar quando o Firestore confirmar um snapshot completo do servidor.
+        // Snapshots vindos apenas do cache/offline nunca podem apagar dados locais.
+        if(!snapshot.metadata.fromCache){
+          const remoteIds=snapshot.docs.filter(d=>{
+            const v=d.data(), id=Number(d.id);
+            return d.id!=="__config_entregador__"&&v.tipoDocumento!=="configuracao_entregador"&&Number.isSafeInteger(id)&&id!==0;
+          }).map(d=>d.id);
+          onSnapshotComplete?.(remoteIds);
+        }
         onStatus?.("Firebase atualizado");
       },error=>onStatus?.("Falha ao receber: "+(error.message||"erro").slice(0,110)));
       return true;

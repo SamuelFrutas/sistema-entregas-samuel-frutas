@@ -19,8 +19,7 @@ service cloud.firestore {
 
     match /entregas/{entregaId} {
       allow read: if dashboardUser() || deliveryApp();
-      allow create, update: if dashboardUser() || deliveryApp();
-      allow delete: if dashboardUser();
+      allow create, update, delete: if dashboardUser() || deliveryApp();
     }
 
     match /configuracoes/entregador {

@@ -84,7 +84,7 @@ function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
         const pending=record.sync==="PENDENTE"||record.sincronizacao==="PENDENTE";
         const firestoreId=record.firestoreId==null?"":String(record.firestoreId);
         if(pending||!firestoreId)continue;
-        if(!ids.has(firestoreId)){
+        if(fullSnapshot?!ids.has(firestoreId):ids.has(firestoreId)){
           store.delete(record.localId);
           removedLocalIds.push(record.localId);
         }

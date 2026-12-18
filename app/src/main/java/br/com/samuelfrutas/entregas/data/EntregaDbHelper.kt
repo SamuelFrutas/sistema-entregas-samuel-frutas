@@ -92,6 +92,19 @@ class EntregaDbHelper(context: Context) : SQLiteOpenHelper(context, "entregas.db
         writableDatabase.update("entregas", v, "id=?", arrayOf(e.id.toString()))
     }
 
+    // IDs de registros que já vieram/foram confirmados no servidor.
+    // Registros PENDENTE ficam fora para não apagar cadastros ainda não enviados.
+    fun listarIdsSincronizados(): List<Long> {
+        val out = mutableListOf<Long>()
+        readableDatabase.query(
+            "entregas", arrayOf("id"), "sincronizacao=?",
+            arrayOf("SINCRONIZADA"), null, null, null
+        ).use { c ->
+            while (c.moveToNext()) out += c.getLong(c.getColumnIndexOrThrow("id"))
+        }
+        return out
+    }
+
     fun marcarSincronizada(id: Long) {
         val v = ContentValues().apply { put("sincronizacao", "SINCRONIZADA") }
         writableDatabase.update("entregas", v, "id=?", arrayOf(id.toString()))

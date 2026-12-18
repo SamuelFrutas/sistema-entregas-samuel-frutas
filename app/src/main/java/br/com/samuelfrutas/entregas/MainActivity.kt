@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private val money = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
     private var currentEntrega: EntregaLocal? = null
     private var systemBackAction: (() -> Unit)? = null
+    private var activeScreen: String = "home"
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     private fun sp(v: Float): Float = v
@@ -45,6 +46,16 @@ class MainActivity : Activity() {
         )
         db = EntregaDbHelper(this)
         firebaseSync = FirebaseSync(db)
+        firebaseSync.onRemoteChange = {
+            runOnUiThread {
+                // Atualiza listas abertas quando uma entrega é removida/alterada no painel.
+                when (activeScreen) {
+                    "home" -> home()
+                    "pending" -> pending()
+                    "completed" -> completed()
+                }
+            }
+        }
         firebaseSync.startRealtimeSync()
         home()
     }
@@ -306,6 +317,7 @@ class MainActivity : Activity() {
     }
 
     private fun home() {
+        activeScreen = "home"
         base("")
         val list = db.listarDia(today)
         val pendingCount = list.count { !it.realizada }
@@ -549,6 +561,7 @@ class MainActivity : Activity() {
     }
 
     private fun pending() {
+        activeScreen = "pending"
         base("Entregas Pendentes", { home() })
         val list = db.listarDia(today).filter { !it.realizada }
         add(card("●  ENTREGAS PENDENTES    " + list.size, 14f, Color.rgb(5, 53, 78)), 0)
@@ -722,6 +735,7 @@ class MainActivity : Activity() {
     }
 
     private fun completed() {
+        activeScreen = "completed"
         base("Entregas Realizadas", { home() })
         val list = db.listarDia(today).filter { it.realizada }
         add(card("✓  ENTREGAS REALIZADAS    " + list.size, 14f, Color.rgb(10, 67, 78)), 0)
@@ -756,6 +770,7 @@ class MainActivity : Activity() {
     }
 
     private fun editPending(e: EntregaLocal) {
+        activeScreen = "other"
         base("Editar Entrega", { pending() })
         add(section("Corrigir dados da entrega"), 12)
 
@@ -870,9 +885,11 @@ class MainActivity : Activity() {
                 }
                 .show()
         }, 10)
+
     }
 
     private fun finish(e: EntregaLocal) {
+        activeScreen = "other"
         base("Registrar Entrega", { pending() })
         add(card("⌖  " + location(e) + "\nValor da compra: " +
             centsText(e.valorCompraCentavos).ifBlank { "Não informado" }, 16f), 0)
@@ -928,6 +945,7 @@ class MainActivity : Activity() {
     }
 
 private fun myDay() {
+        activeScreen = "other"
         val cached = getSharedPreferences("entregador_config", MODE_PRIVATE)
             .getLong("valor_entrega_entregador_centavos", 0L)
         renderMyDay(cached)
@@ -966,6 +984,7 @@ private fun myDay() {
     }
 
         private fun syncScreen() {
+        activeScreen = "other"
         base("Sincronização")
         add(card("Status\n" + firebaseSync.status, 17f), 0)
         add(txt("As entregas são gravadas no aparelho e enviadas ao Firestore quando houver internet.", 14f, muted), 8)
@@ -990,6 +1009,7 @@ private fun myDay() {
     }
 
     private fun menuScreen() {
+        activeScreen = "other"
         base("Menu", { home() })
         add(iconTitle(R.drawable.ic_truck, "SAMUEL FRUTAS", "MODO ENTREGADOR").apply {
             background = rounded(panel, 16f, Color.rgb(35, 76, 102))

@@ -17,6 +17,9 @@ class FirebaseSync(
     @Volatile var status: String = "AGUARDANDO INTERNET"
         private set
 
+    // Notifica a Activity quando o Firestore altera a lista local.
+    var onRemoteChange: (() -> Unit)? = null
+
     fun pull(e: EntregaLocal, onDone: ((Boolean) -> Unit)? = null) {
         if (dbLocal.temExclusaoPendente(e.id)) {
             status = "EXCLUSÃO PENDENTE LOCAL"
@@ -39,8 +42,12 @@ class FirebaseSync(
             firestore.collection("entregas").document(e.id.toString()).get()
                 .addOnSuccessListener { snap ->
                     if (!snap.exists()) {
-                        status = "NÃO ENCONTRADO NO FIREBASE"
-                        onDone?.invoke(false)
+                        // A ausência foi confirmada pelo servidor: remove também o registro
+                        // local, evitando que uma exclusão remota fique presa no aparelho.
+                        dbLocal.excluir(e.id)
+                        status = "REMOVIDO NO FIREBASE"
+                        onRemoteChange?.invoke()
+                        onDone?.invoke(true)
                         return@addOnSuccessListener
                     }
                     val atualizado = e.copy(
@@ -119,6 +126,19 @@ class FirebaseSync(
                             sincronizacao = "SINCRONIZADA"
                         )
                         dbLocal.sincronizarDoFirestore(e)
+                    }
+                    // Ao reabrir o APK, o Firestore envia um snapshot inicial com
+                    // documentos existentes como ADDED. Exclusões feitas enquanto o app
+                    // estava fechado não geram REMOVED nessa nova sessão. Compare o SQLite
+                    // sincronizado com o snapshot completo, somente quando vier do servidor.
+                    if (!snapshot.metadata.isFromCache) {
+                        val idsRemotos = snapshot.documents.mapNotNull { it.id.toLongOrNull() }.toSet()
+                        dbLocal.listarIdsSincronizados()
+                            .filter { it !in idsRemotos }
+                            .forEach { dbLocal.excluir(it) }
+                    }
+                    if (snapshot.documentChanges.isNotEmpty()) {
+                        onRemoteChange?.invoke()
                     }
                     processarExclusoesPendentes()
                     status = "SINCRONIZADO"

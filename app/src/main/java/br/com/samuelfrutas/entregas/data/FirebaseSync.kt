@@ -127,6 +127,16 @@ class FirebaseSync(
                         )
                         dbLocal.sincronizarDoFirestore(e)
                     }
+                    // Ao reabrir o APK, o Firestore envia um snapshot inicial com
+                    // documentos existentes como ADDED. Exclusões feitas enquanto o app
+                    // estava fechado não geram REMOVED nessa nova sessão. Compare o SQLite
+                    // sincronizado com o snapshot completo, somente quando vier do servidor.
+                    if (!snapshot.metadata.isFromCache) {
+                        val idsRemotos = snapshot.documents.mapNotNull { it.id.toLongOrNull() }.toSet()
+                        dbLocal.listarIdsSincronizados()
+                            .filter { it !in idsRemotos }
+                            .forEach { dbLocal.excluir(it) }
+                    }
                     if (snapshot.documentChanges.isNotEmpty()) {
                         onRemoteChange?.invoke()
                     }

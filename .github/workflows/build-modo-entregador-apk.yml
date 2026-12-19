@@ -30,6 +30,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
+      - name: Validate JavaScript and mirrored APK assets
+        run: |
+          node --check modo-entregador/app.js
+          node --input-type=module --check < modo-entregador/firebase-sync.js
+          cmp modo-entregador/app.js modo-entregador-android/app/src/main/assets/www/app.js
+          cmp modo-entregador/firebase-sync.js modo-entregador-android/app/src/main/assets/www/firebase-sync.js
+          cmp modo-entregador/sw.js modo-entregador-android/app/src/main/assets/www/sw.js
       - name: Check Firebase app configuration
         run: test -f modo-entregador-android/app/google-services.json
       - name: Build isolated APK

@@ -49,6 +49,10 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
       unsubscribe=onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
         snapshot.docChanges().forEach(change=>{
           const d=change.doc, v=d.data();
+          if(v.tipoDocumento==="exclusao_entrega"){
+            if(change.type!=="removed")onRemoved?.(String(v.firestoreId||d.id.replace(/^__excluida__/,"")));
+            return;
+          }
           if(d.id==="__config_entregador__"||v.tipoDocumento==="configuracao_entregador"){
             if(change.type!=="removed")onRemote?.({tipoDocumento:"configuracao_entregador",firestoreId:d.id,valorEntregaCentavos:v.valorEntregaCentavos??0});
             return;
@@ -107,8 +111,17 @@ export async function sendDelivery(item) {
     };
     if(!item.firestoreId)data.criadoEm=serverTimestamp();
     const targetRef=doc(firestore,"entregas",candidate);
+    const tombstoneRef=doc(firestore,"entregas","__excluida__"+candidate);
     try{
       id=await runTransaction(firestore,async tx=>{
+        // A lápide e a exclusão são gravadas em lote pelo painel.
+        // A transação impede que um aparelho offline recrie um registro excluído.
+        const tombstone=await tx.get(tombstoneRef);
+        if(tombstone.exists()){
+          const deleted=new Error("DELIVERY_DELETED");
+          deleted.code="DELIVERY_DELETED";
+          throw deleted;
+        }
         const snap=await tx.get(targetRef);
         if(snap.exists()&&snap.data().pwaLocalId!==item.localId)throw new Error("COLISAO_ID");
         tx.set(targetRef,data,{merge:true});

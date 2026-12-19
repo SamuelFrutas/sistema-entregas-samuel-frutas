@@ -118,6 +118,8 @@ export async function sendDelivery(item) {
         // A transação impede que um aparelho offline recrie um registro excluído.
         const tombstone=await tx.get(tombstoneRef);
         if(tombstone.exists()){
+          // Colisão do ID aleatório: tenta outro. ID já conhecido: respeita a exclusão.
+          if(!item.firestoreId&&!id)throw new Error("COLISAO_ID");
           const deleted=new Error("DELIVERY_DELETED");
           deleted.code="DELIVERY_DELETED";
           throw deleted;

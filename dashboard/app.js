@@ -348,7 +348,7 @@ function stopListener(){if(entregasUnsub){entregasUnsub();entregasUnsub=null;}cu
 function startListener(){
   if(entregasUnsub)return;
   entregasUnsub=db.collection("entregas").onSnapshot(snap=>{
-    currentDocs=snap.docs.filter(d=>!["config_entregador_publico","config_repasse_entregador"].includes(d.id)&&!["configuracao_entregador","configuracao_repasse_entregador"].includes(d.data().tipoDocumento)).map(d=>Object.assign({id:d.id},d.data()));
+    currentDocs=snap.docs.filter(d=>d.data().tipoDocumento!=="exclusao_entrega"&& !["config_entregador_publico","config_repasse_entregador"].includes(d.id)&&!["configuracao_entregador","configuracao_repasse_entregador"].includes(d.data().tipoDocumento)).map(d=>Object.assign({id:d.id},d.data()));
     const status=document.querySelector(".status");
     if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
     renderCurrentPage();
@@ -459,7 +459,19 @@ function openDelivery(id){
   };
   document.getElementById("deleteDelivery").onclick=async()=>{
     if(!confirm("Excluir esta entrega? Essa ação não poderá ser desfeita."))return;
-    try{await db.collection("entregas").doc(e.id).delete();overlay.remove();}
+    try{
+      const batch=db.batch();
+      const deliveryRef=db.collection("entregas").doc(String(e.id));
+      const tombstoneRef=db.collection("entregas").doc("__excluida__"+String(e.id));
+      batch.set(tombstoneRef,{
+        tipoDocumento:"exclusao_entrega",
+        firestoreId:String(e.id),
+        excluidaEm:firebase.firestore.FieldValue.serverTimestamp()
+      });
+      batch.delete(deliveryRef);
+      await batch.commit();
+      overlay.remove();
+    }
     catch(err){const msg=document.getElementById("editMsg");msg.textContent="Não foi possível excluir.";msg.className="save-msg error";}
   };
 }

@@ -72,7 +72,24 @@ async function loadDailyWord(){const box=$("#dailyWord");if(!box)return;const da
 
 function cloudModule(){return cloudModulePromise||(cloudModulePromise=import("./firebase-sync.js"))}
 function scheduleSyncRetry(){if(syncRetryTimer||!navigator.onLine)return;const delay=Math.min(300000,5000*Math.pow(2,Math.min(syncRetryAttempt,6)));syncRetryAttempt++;syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;syncPending()},delay)}
-async function syncPending(){if(syncBusy||!navigator.onLine||!db)return;syncBusy=true;try{const {sendDelivery}=await cloudModule();for(const item of items){if(item.sync==="SINCRONIZADA"||item.sincronizacao==="SINCRONIZADA")continue;try{const firestoreId=await sendDelivery({...item,dataEntrega:item.dia||item.dataEntrega});item.firestoreId=firestoreId;item.id=Number(firestoreId);item.sync="SINCRONIZADA";item.sincronizacao="SINCRONIZADA";await persistItems();updateConnectionStatus()}catch(e){console.warn("Sincronização pendente:",e);break}}}finally{syncBusy=false;const pending=items.some(e=>e.sync!=="SINCRONIZADA"&&e.sincronizacao!=="SINCRONIZADA");if(pending)scheduleSyncRetry();else{syncRetryAttempt=0;clearTimeout(syncRetryTimer);syncRetryTimer=null}}}
+async function syncPending(){if(syncBusy||!navigator.onLine||!db)return;syncBusy=true;try{const {sendDelivery}=await cloudModule();for(const item of [...items]){if(item.sync==="SINCRONIZADA"||item.sincronizacao==="SINCRONIZADA")continue;try{const firestoreId=await sendDelivery({...item,dataEntrega:item.dia||item.dataEntrega});item.firestoreId=firestoreId;item.id=Number(firestoreId);item.sync="SINCRONIZADA";item.sincronizacao="SINCRONIZADA";await persistItems();updateConnectionStatus()}catch(e){if(e?.code==="DELIVERY_DELETED"||e?.message==="DELIVERY_DELETED"){await removeLocalDelivery(item.localId);continue}console.warn("Sincronização pendente:",e);break}}}finally{syncBusy=false;const pending=items.some(e=>e.sync!=="SINCRONIZADA"&&e.sincronizacao!=="SINCRONIZADA");if(pending)scheduleSyncRetry();else{syncRetryAttempt=0;clearTimeout(syncRetryTimer);syncRetryTimer=null}}}
+function removeLocalDelivery(localId){
+  if(!localId)return Promise.resolve();
+  saveQueue=saveQueue.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
+    if(!db){resolve();return}
+    const tx=db.transaction(STORE,"readwrite");
+    tx.objectStore(STORE).delete(localId);
+    tx.oncomplete=()=>{
+      items=items.filter(item=>item.localId!==localId);
+      updateConnectionStatus();
+      if(page!=="form"&&page!=="finish")render();
+      resolve();
+    };
+    tx.onerror=()=>reject(tx.error||new Error("Falha ao remover entrega local."));
+    tx.onabort=()=>reject(tx.error||new Error("Remoção local cancelada."));
+  }));
+  return saveQueue;
+}
 function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
   const values=Array.isArray(remoteIds)?remoteIds:[remoteIds];
   const ids=new Set(values.filter(v=>v!=null).map(String));
@@ -82,12 +99,12 @@ function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
     const removedLocalIds=[];
     get.onsuccess=()=>{
       for(const record of get.result||[]){
-        const syncState=record.sync||record.sincronizacao||"";
-        if(syncState==="PENDENTE")continue;
+        const isPending=record.sync==="PENDENTE"||record.sincronizacao==="PENDENTE";
         const firestoreId=record.firestoreId==null?"":String(record.firestoreId);
-        const identity=firestoreId||(syncState==="SINCRONIZADA"?String(record.id??""):"");
+        const identity=firestoreId||(!isPending?String(record.id??""):"");
         if(!identity)continue;
-        const shouldRemove=fullSnapshot?!ids.has(identity):ids.has(identity);
+        // Exclusão explícita vence uma edição local pendente; snapshot só remove sincronizados.
+        const shouldRemove=fullSnapshot?(!isPending&&!ids.has(identity)):ids.has(identity);
         if(shouldRemove){
           store.delete(record.localId);
           removedLocalIds.push(record.localId);

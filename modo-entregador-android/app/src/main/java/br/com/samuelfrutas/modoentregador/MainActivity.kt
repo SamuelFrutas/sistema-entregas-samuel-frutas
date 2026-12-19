@@ -104,9 +104,17 @@ class MainActivity : Activity() {
                         if (snapshot == null) return@addSnapshotListener
 
                         snapshot.documentChanges.forEach { change ->
-                            val id = change.document.id
-                            if (change.type == DocumentChange.Type.REMOVED && id.toLongOrNull() != null) {
-                                val js = "window.__nativeDeliveryRemoved && window.__nativeDeliveryRemoved(${JSONObject.quote(id)})"
+                            val document = change.document
+                            val id = document.id
+                            val deletedId = if (document.getString("tipoDocumento") == "exclusao_entrega") {
+                                document.getString("firestoreId") ?: id.removePrefix("__excluida__")
+                            } else if (change.type == DocumentChange.Type.REMOVED) {
+                                id
+                            } else {
+                                null
+                            }
+                            if (deletedId?.toLongOrNull() != null) {
+                                val js = "window.__nativeDeliveryRemoved && window.__nativeDeliveryRemoved(${JSONObject.quote(deletedId)})"
                                 webView.post { webView.evaluateJavascript(js, null) }
                             }
                         }

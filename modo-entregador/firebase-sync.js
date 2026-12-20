@@ -50,7 +50,10 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
         snapshot.docChanges().forEach(change=>{
           const d=change.doc, v=d.data();
           if(v.tipoDocumento==="exclusao_entrega"){
-            if(change.type!=="removed")onRemoved?.(String(v.firestoreId||d.id.replace(/^__excluida__/,"")));
+            if(change.type!=="removed")onRemoved?.({
+              firestoreId:String(v.firestoreId||d.id.replace(/^__excluida__/,"")),
+              pwaLocalId:v.pwaLocalId||null
+            });
             return;
           }
           if(d.id==="__config_entregador__"||v.tipoDocumento==="configuracao_entregador"){
@@ -60,7 +63,7 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
           const id=Number(d.id);
           if(!Number.isSafeInteger(id)||id===0)return;
           if(change.type==="removed"){
-            onRemoved?.(d.id);
+            onRemoved?.({firestoreId:d.id,pwaLocalId:v.pwaLocalId||null});
             return;
           }
           onRemote?.({firestoreId:d.id,dia:v.dia||"",dataEntrega:v.dia||"",valorEntregaCentavos:v.valorEntregaCentavos??null,predio:v.predio||"",bloco:v.bloco||"",apartamento:v.apartamento||"",semEndereco:!!v.semEndereco,referencia:v.enderecoReferencia||"",valor:v.valorCompraCentavos??null,pagamentoInicial:v.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:v.resultadoPagamento||"",formaPagamento:v.formaPagamento||"",caixinha:v.caixinhaCentavos||0,observacaoEntrega:v.observacaoEntrega||"",observacaoFinal:v.observacao||"",realizada:!!v.realizada,dataConclusao:v.realizada?(v.atualizadoEm?.toDate?.().toISOString().slice(0,10)||v.dia||""):"",sincronizacao:"SINCRONIZADA",atualizadoEm:v.atualizadoEm?.toDate?.().toISOString()||"",criadoEm:v.criadoEm?.toDate?.().toISOString()||"",localId:v.pwaLocalId||"firestore:"+d.id});

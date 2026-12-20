@@ -11,11 +11,6 @@ import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.DocumentChange
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.MetadataChanges
 import org.json.JSONObject
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -28,7 +23,6 @@ import androidx.webkit.WebViewAssetLoader
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
-    private var deliveryRemovalListener: ListenerRegistration? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +44,6 @@ class MainActivity : Activity() {
             settings.javaScriptCanOpenWindowsAutomatically = false
             webChromeClient = WebChromeClient()
             addJavascriptInterface(NativeAppCheckBridge(), "NativeAppCheck")
-            addJavascriptInterface(NativeDeliverySyncBridge(), "NativeDeliverySync")
             addJavascriptInterface(NativeWhatsAppBridge(), "NativeWhatsApp")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest): WebResourceResponse? {
@@ -89,69 +82,6 @@ class MainActivity : Activity() {
     }
 
 
-
-    private fun startNativeDeliverySync() {
-        if (deliveryRemovalListener != null) return
-        FirebaseAuth.getInstance().signInAnonymously()
-            .addOnSuccessListener {
-                deliveryRemovalListener = FirebaseFirestore.getInstance()
-                    .collection("entregas")
-                    .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
-                        if (error != null) {
-                            Log.e("ModoEntregador", "Falha na sincronização nativa de entregas", error)
-                            return@addSnapshotListener
-                        }
-                        if (snapshot == null) return@addSnapshotListener
-
-                        snapshot.documentChanges.forEach { change ->
-                            val document = change.document
-                            val id = document.id
-                            val isTombstone = document.getString("tipoDocumento") == "exclusao_entrega"
-                            val deletedId = if (isTombstone) {
-                                document.getString("firestoreId") ?: id.removePrefix("__excluida__")
-                            } else if (change.type == DocumentChange.Type.REMOVED) {
-                                id
-                            } else {
-                                null
-                            }
-                            if (deletedId?.toLongOrNull() != null) {
-                                val deletion = JSONObject().apply {
-                                    put("firestoreId", deletedId)
-                                    put("pwaLocalId", document.getString("pwaLocalId"))
-                                }
-                                val js = "window.__nativeDeliveryRemoved && window.__nativeDeliveryRemoved($deletion)"
-                                webView.post { webView.evaluateJavascript(js, null) }
-                            }
-                        }
-
-                        if (!snapshot.metadata.isFromCache) {
-                            val remoteIds = snapshot.documents.mapNotNull { document ->
-                                val id = document.id
-                                val isConfig = id == "__config_entregador__" ||
-                                    document.getString("tipoDocumento") == "configuracao_entregador"
-                                if (!isConfig && id.toLongOrNull() != null) id else null
-                            }
-                            val jsonIds = org.json.JSONArray(remoteIds).toString()
-                            webView.post {
-                                webView.evaluateJavascript(
-                                    "window.__nativeDeliverySnapshot && window.__nativeDeliverySnapshot($jsonIds)",
-                                    null
-                                )
-                            }
-                        }
-                    }
-            }
-            .addOnFailureListener { error ->
-                Log.e("ModoEntregador", "Falha na autenticação da sincronização nativa", error)
-            }
-    }
-
-    private inner class NativeDeliverySyncBridge {
-        @JavascriptInterface
-        fun start() {
-            runOnUiThread { startNativeDeliverySync() }
-        }
-    }
 
     private inner class NativeWhatsAppBridge {
         @JavascriptInterface
@@ -207,8 +137,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        deliveryRemovalListener?.remove()
-        deliveryRemovalListener = null
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }

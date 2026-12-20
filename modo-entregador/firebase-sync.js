@@ -11,7 +11,7 @@ const firebaseConfig = {
   messagingSenderId: "751451086790",
   appId: "1:751451086790:web:42bcb80f26758f04d95cc7"
 };
-let firestore, readyPromise, unsubscribe;
+let firestore, readyPromise, unsubscribe, appCheckInitialized=false;
 
 export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}) {
   if (readyPromise) return readyPromise;
@@ -20,7 +20,7 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
       const app=initializeApp(firebaseConfig,"modo-entregador");
       // O APK Android fornece tokens reais do SDK nativo Play Integrity.
       // O PWA no navegador mantém o fluxo web atual, sem ponte nativa.
-      if (window.NativeAppCheck?.getToken) {
+      if (window.NativeAppCheck?.getToken && !appCheckInitialized) {
         const pending = new Map();
         window.__nativeAppCheckResolve = (id, token, expireTimeMillis, error) => {
           const entry = pending.get(id);
@@ -40,6 +40,7 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
           }),
           isTokenAutoRefreshEnabled: true
         });
+        appCheckInitialized=true;
       }
       const auth=getAuth(app);
       firestore=getFirestore(app);

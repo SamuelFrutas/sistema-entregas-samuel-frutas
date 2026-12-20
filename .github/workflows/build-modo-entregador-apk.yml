@@ -6,6 +6,7 @@ on:
     branches:
       - feature/modo-entregador-pwa
       - fix/exclusao-entregas-apk
+      - fix/exclusao-remota-entregas-v15
     paths:
       - "modo-entregador-android/**"
       - "modo-entregador/**"

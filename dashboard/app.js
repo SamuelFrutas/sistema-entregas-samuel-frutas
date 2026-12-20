@@ -445,13 +445,13 @@ function openDelivery(id){
     try{
       const batch=db.batch();
       const deliveryRef=db.collection("entregas").doc(String(e.id));
+      const tombstoneData={tipoDocumento:"exclusao_entrega",firestoreId:String(e.id),pwaLocalId:e.pwaLocalId||null,excluidaEm:firebase.firestore.FieldValue.serverTimestamp()};
       const tombstoneRef=db.collection("entregas").doc("__excluida__"+String(e.id));
-      batch.set(tombstoneRef,{
-        tipoDocumento:"exclusao_entrega",
-        firestoreId:String(e.id),
-        pwaLocalId:e.pwaLocalId||null,
-        excluidaEm:firebase.firestore.FieldValue.serverTimestamp()
-      });
+      batch.set(tombstoneRef,tombstoneData);
+      if(e.pwaLocalId){
+        const identityTombstoneRef=db.collection("entregas").doc("__excluida_pwa__"+encodeURIComponent(String(e.pwaLocalId)));
+        batch.set(identityTombstoneRef,tombstoneData);
+      }
       batch.delete(deliveryRef);
       await batch.commit();
       overlay.remove();

@@ -48,6 +48,7 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
       onStatus?.("Conectado ao Firebase");
       const ref=collection(firestore,"entregas");
       unsubscribe=onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
+        const remoteItems=[];
         snapshot.docChanges().forEach(change=>{
           const d=change.doc, v=d.data();
           if(v.tipoDocumento==="exclusao_entrega"){
@@ -58,7 +59,7 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
             return;
           }
           if(d.id==="__config_entregador__"||v.tipoDocumento==="configuracao_entregador"){
-            if(change.type!=="removed")onRemote?.({tipoDocumento:"configuracao_entregador",firestoreId:d.id,valorEntregaCentavos:v.valorEntregaCentavos??0});
+            if(change.type!=="removed")remoteItems.push({tipoDocumento:"configuracao_entregador",firestoreId:d.id,valorEntregaCentavos:v.valorEntregaCentavos??0});
             return;
           }
           const id=Number(d.id);
@@ -67,8 +68,9 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
             onRemoved?.({firestoreId:d.id,pwaLocalId:v.pwaLocalId||null});
             return;
           }
-          onRemote?.({firestoreId:d.id,dia:v.dia||"",dataEntrega:v.dia||"",valorEntregaCentavos:v.valorEntregaCentavos??null,predio:v.predio||"",bloco:v.bloco||"",apartamento:v.apartamento||"",semEndereco:!!v.semEndereco,referencia:v.enderecoReferencia||"",valor:v.valorCompraCentavos??null,pagamentoInicial:v.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:v.resultadoPagamento||"",formaPagamento:v.formaPagamento||"",caixinha:v.caixinhaCentavos||0,observacaoEntrega:v.observacaoEntrega||"",observacaoFinal:v.observacao||"",realizada:!!v.realizada,dataConclusao:v.realizada?(v.atualizadoEm?.toDate?.().toISOString().slice(0,10)||v.dia||""):"",sincronizacao:"SINCRONIZADA",atualizadoEm:v.atualizadoEm?.toDate?.().toISOString()||"",criadoEm:v.criadoEm?.toDate?.().toISOString()||"",localId:v.pwaLocalId||"firestore:"+d.id});
+          remoteItems.push({firestoreId:d.id,dia:v.dia||"",dataEntrega:v.dia||"",valorEntregaCentavos:v.valorEntregaCentavos??null,predio:v.predio||"",bloco:v.bloco||"",apartamento:v.apartamento||"",semEndereco:!!v.semEndereco,referencia:v.enderecoReferencia||"",valor:v.valorCompraCentavos??null,pagamentoInicial:v.pagamentoInicial||"NAO_INFORMADO",resultadoPagamento:v.resultadoPagamento||"",formaPagamento:v.formaPagamento||"",caixinha:v.caixinhaCentavos||0,observacaoEntrega:v.observacaoEntrega||"",observacaoFinal:v.observacao||"",realizada:!!v.realizada,dataConclusao:v.realizada?(v.atualizadoEm?.toDate?.().toISOString().slice(0,10)||v.dia||""):"",sincronizacao:"SINCRONIZADA",atualizadoEm:v.atualizadoEm?.toDate?.().toISOString()||"",criadoEm:v.criadoEm?.toDate?.().toISOString()||"",localId:v.pwaLocalId||"firestore:"+d.id});
         });
+        if(remoteItems.length)onRemote?.(remoteItems);
         // Só reconciliar quando o Firestore confirmar um snapshot completo do servidor.
         // Snapshots vindos apenas do cache/offline nunca podem apagar dados locais.
         if(!snapshot.metadata.fromCache){

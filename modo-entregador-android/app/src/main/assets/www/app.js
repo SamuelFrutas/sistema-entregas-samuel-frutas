@@ -67,10 +67,49 @@ function sync(){const waiting=items.some(e=>e.sync!=="SINCRONIZADA"&&e.sincroniz
 
 
 const DAILY_WORD_KEY="sabor_real_palavra_dia_v1";
-const offlineWord={text:"Com Deus à frente, siga com fé. Mesmo nos dias difíceis, continue fazendo sua parte e confie que Ele renova suas forças.",reference:"Mensagem de fé",version:"Reflexão"};
-function dailyWordMarkup(v){return '<div class="daily-word-quote">“'+esc(v.text)+'”</div><div class="daily-word-ref">'+esc(v.reference)+(v.version&&v.version!=="Reflexão"?" · "+esc(v.version):"")+'</div>'}
-async function loadDailyWord(){const box=$("#dailyWord");if(!box)return;const date=today();let cached=null;try{cached=JSON.parse(localStorage.getItem(DAILY_WORD_KEY)||"null")}catch{}if(cached&&cached.date===date&&cached.text){box.innerHTML=dailyWordMarkup(cached);return}box.innerHTML='<div class="daily-word-loading">Buscando uma mensagem de fé...</div>';let result={...offlineWord};try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);const response=await fetch("https://bible-api.com/data/bpm/random/PSA,PRO,ISA,MAT,MRK,LUK,JHN,ROM,PHP?date="+date,{signal:controller.signal,cache:"no-store"});clearTimeout(timer);if(!response.ok)throw new Error("Fonte indisponível");const data=await response.json();const verse=Array.isArray(data.verses)?data.verses[0]:null;const textValue=String(data.text||verse?.text||"").trim();const ref=String(data.reference||"").trim();if(!textValue||!ref)throw new Error("Resposta inválida");result={text:textValue.replace(/\s+/g," "),reference:ref,version:data.translation?.name||data.translation_name||"Bíblia Portuguesa",date,source:"internet"}}catch(e){result={...offlineWord,date,source:"offline"}}try{localStorage.setItem(DAILY_WORD_KEY,JSON.stringify(result))}catch{}if($("#dailyWord"))$("#dailyWord").innerHTML=dailyWordMarkup(result)}
-
+const DAILY_WORD_POOL_KEY="sabor_real_palavra_pool_v1";
+const DAILY_WORDS=[
+ {text:"Deus tem planos de paz e esperança para sua vida.",reference:"Jeremias 29:11"},
+ {text:"Entregue seus caminhos ao Senhor e confie nele.",reference:"Salmos 37:5"},
+ {text:"Não tenha medo, Deus está com você.",reference:"Isaías 41:10"},
+ {text:"Em Cristo, você encontra força para continuar.",reference:"Filipenses 4:13"},
+ {text:"Confie no Senhor de todo o coração.",reference:"Provérbios 3:5-6"},
+ {text:"O Senhor é seu pastor; nada lhe faltará.",reference:"Salmos 23:1"},
+ {text:"Viva um dia de cada vez, confiando em Deus.",reference:"Mateus 6:34"},
+ {text:"Deus trabalha em todas as coisas para o bem daqueles que o amam.",reference:"Romanos 8:28"},
+ {text:"Deus é nosso refúgio e fortaleza.",reference:"Salmos 46:1"},
+ {text:"As misericórdias do Senhor se renovam a cada manhã.",reference:"Lamentações 3:22-23"},
+ {text:"Seja forte e corajoso, Deus está com você.",reference:"Josué 1:9"},
+ {text:"O seu socorro vem do Senhor.",reference:"Salmos 121:2"},
+ {text:"Jesus oferece descanso aos cansados.",reference:"Mateus 11:28"},
+ {text:"A graça de Deus é suficiente para você.",reference:"2 Coríntios 12:9"},
+ {text:"Deus ouve o clamor dos justos.",reference:"Salmos 34:17"},
+ {text:"Quem espera no Senhor renova suas forças.",reference:"Isaías 40:31"},
+ {text:"Alegre-se na esperança, seja paciente e perseverante na oração.",reference:"Romanos 12:12"},
+ {text:"Entregue suas preocupações ao Senhor.",reference:"Salmos 55:22"},
+ {text:"Lance sobre Deus toda a sua ansiedade.",reference:"1 Pedro 5:7"},
+ {text:"Jesus oferece uma paz diferente da paz do mundo.",reference:"João 14:27"},
+ {text:"O Senhor é sua luz e salvação; não tenha medo.",reference:"Salmos 27:1"},
+ {text:"A fé é a certeza daquilo que esperamos.",reference:"Hebreus 11:1"},
+ {text:"Deus vai adiante de você e não o abandonará.",reference:"Deuteronômio 31:8"},
+ {text:"O choro pode durar uma noite, mas a alegria vem pela manhã.",reference:"Salmos 30:5"},
+ {text:"Para Deus, todas as coisas são possíveis.",reference:"Mateus 19:26"},
+ {text:"O Senhor é bom e conhece aqueles que nele confiam.",reference:"Naum 1:7"},
+ {text:"Deus é seu refúgio e sua fortaleza.",reference:"Salmos 91:2"},
+ {text:"Não desanime de fazer o bem; no tempo certo haverá colheita.",reference:"Gálatas 6:9"},
+ {text:"Mesmo nas dificuldades, Deus estará com você.",reference:"Isaías 43:2"},
+ {text:"Alegre-se, ore e seja grato em todas as circunstâncias.",reference:"1 Tessalonicenses 5:16-18"}
+];
+function dailyWordMarkup(v){return '<div class="daily-word-quote">“'+esc(v.text)+'”</div><div class="daily-word-ref">'+esc(v.reference)+'</div>'}
+function shuffledDailyWordIndexes(){const indexes=DAILY_WORDS.map((_,i)=>i);for(let i=indexes.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[indexes[i],indexes[j]]=[indexes[j],indexes[i]]}return indexes}
+function loadDailyWord(){const box=$("#dailyWord");if(!box)return;const date=today();let cached=null;try{cached=JSON.parse(localStorage.getItem(DAILY_WORD_KEY)||"null")}catch{}if(cached&&cached.date===date&&cached.text){box.innerHTML=dailyWordMarkup(cached);return}
+ let poolState=null;try{poolState=JSON.parse(localStorage.getItem(DAILY_WORD_POOL_KEY)||"null")}catch{}
+ let remaining=Array.isArray(poolState?.remaining)?poolState.remaining.filter((n,i,a)=>Number.isInteger(n)&&n>=0&&n<DAILY_WORDS.length&&a.indexOf(n)===i):[];
+ if(!remaining.length)remaining=shuffledDailyWordIndexes();
+ const selectedIndex=remaining.pop();
+ const result={...DAILY_WORDS[selectedIndex],date,cycle:Number(poolState?.cycle)||1};
+ try{localStorage.setItem(DAILY_WORD_POOL_KEY,JSON.stringify({remaining,cycle:result.cycle+(remaining.length===0?1:0)}));localStorage.setItem(DAILY_WORD_KEY,JSON.stringify(result))}catch{}
+ box.innerHTML=dailyWordMarkup(result)}
 function cloudModule(){return cloudModulePromise||(cloudModulePromise=import("./firebase-sync.js"))}
 function scheduleSyncRetry(){if(syncRetryTimer||!navigator.onLine)return;const delay=Math.min(300000,3000*Math.pow(2,Math.min(syncRetryAttempt,6)));syncRetryAttempt++;syncRetryTimer=setTimeout(()=>{syncRetryTimer=null;syncPending()},delay)}
 function scheduleCloudReconnect(){if(cloudRetryTimer||!navigator.onLine)return;const delay=Math.min(60000,2000*Math.pow(2,Math.min(cloudRetryAttempt++,5)));cloudRetryTimer=setTimeout(()=>{cloudRetryTimer=null;startCloudSync()},delay)}

@@ -66,6 +66,7 @@ function myDay(){const remoteRate=items.find(e=>e.dia===today()&&Number(e.valorE
 function sync(){const waiting=items.some(e=>e.sync!=="SINCRONIZADA"&&e.sincronizacao!=="SINCRONIZADA");const status=waiting?(navigator.onLine?"Aguardando envio ao banco de dados":"Aguardando conexão com a internet"):(firebaseConnected?"Sincronizado com o banco de dados":(navigator.onLine?"Conectando ao banco de dados":"Sem conexão com o banco de dados"));$("#app").innerHTML=header("Sincronização")+'<div class="panel sync-status-panel"><strong>'+status+'</strong></div>'}
 
 
+let dailyWordTimer=null;
 const DAILY_WORD_KEY="sabor_real_palavra_dia_v1";
 const DAILY_WORD_POOL_KEY="sabor_real_palavra_pool_v1";
 const DAILY_WORDS=[
@@ -102,7 +103,8 @@ const DAILY_WORDS=[
 ];
 function dailyWordMarkup(v){return '<div class="daily-word-quote">“'+esc(v.text)+'”</div><div class="daily-word-ref">'+esc(v.reference)+'</div>'}
 function shuffledDailyWordIndexes(){const indexes=DAILY_WORDS.map((_,i)=>i);for(let i=indexes.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[indexes[i],indexes[j]]=[indexes[j],indexes[i]]}return indexes}
-function loadDailyWord(){const box=$("#dailyWord");if(!box)return;const date=today();let cached=null;try{cached=JSON.parse(localStorage.getItem(DAILY_WORD_KEY)||"null")}catch{}if(cached&&cached.date===date&&cached.text){box.innerHTML=dailyWordMarkup(cached);return}
+function scheduleDailyWordRefresh(){if(dailyWordTimer)clearTimeout(dailyWordTimer);const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);dailyWordTimer=setTimeout(()=>{dailyWordTimer=null;if(page==="home")loadDailyWord()},Math.max(1000,next.getTime()-now.getTime()+1000))}
+function loadDailyWord(){const box=$("#dailyWord");if(!box)return;scheduleDailyWordRefresh();const date=today();let cached=null;try{cached=JSON.parse(localStorage.getItem(DAILY_WORD_KEY)||"null")}catch{}if(cached&&cached.date===date&&cached.text){box.innerHTML=dailyWordMarkup(cached);return}
  let poolState=null;try{poolState=JSON.parse(localStorage.getItem(DAILY_WORD_POOL_KEY)||"null")}catch{}
  let remaining=Array.isArray(poolState?.remaining)?poolState.remaining.filter((n,i,a)=>Number.isInteger(n)&&n>=0&&n<DAILY_WORDS.length&&a.indexOf(n)===i):[];
  if(!remaining.length)remaining=shuffledDailyWordIndexes();

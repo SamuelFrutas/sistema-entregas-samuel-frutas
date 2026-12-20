@@ -13,7 +13,12 @@
   window.startListener=function(){
     if(entregasUnsub)return;
     entregasUnsub=db.collection("entregas").onSnapshot(snap=>{
-      currentDocs=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
+      currentDocs=snap.docs.filter(d=>{
+        const v=d.data();
+        return v.tipoDocumento!=="exclusao_entrega"
+          && !["config_entregador_publico","config_repasse_entregador"].includes(d.id)
+          && !["configuracao_entregador","configuracao_repasse_entregador"].includes(v.tipoDocumento);
+      }).map(d=>Object.assign({},d.data(),{id:d.id}));
       const status=document.querySelector(".status");
       if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
       renderCurrentPage();

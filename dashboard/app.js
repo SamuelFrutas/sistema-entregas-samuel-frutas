@@ -466,6 +466,7 @@ function openDelivery(id){
       batch.set(tombstoneRef,{
         tipoDocumento:"exclusao_entrega",
         firestoreId:String(e.id),
+        pwaLocalId:e.pwaLocalId||null,
         excluidaEm:firebase.firestore.FieldValue.serverTimestamp()
       });
       batch.delete(deliveryRef);

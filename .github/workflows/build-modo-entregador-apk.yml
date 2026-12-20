@@ -7,6 +7,7 @@ on:
       - feature/modo-entregador-pwa
       - fix/exclusao-entregas-apk
       - fix/exclusao-remota-entregas-v15
+      - fix/entregador-sync-reliability
     paths:
       - "modo-entregador-android/**"
       - "modo-entregador/**"

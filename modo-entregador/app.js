@@ -104,9 +104,11 @@ function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
         const firestoreId=record.firestoreId==null?"":String(record.firestoreId);
         const recordId=String(record.id??"");
         const localId=String(record.localId??"");
+        const matchesRemoteId=!!firestoreId&&ids.has(firestoreId);
+        const matchesStoredId=!isPending&&ids.has(recordId);
         const shouldRemove=fullSnapshot
           ?(!isPending&&!ids.has(firestoreId||recordId))
-          :(ids.has(firestoreId)||ids.has(recordId)||localIds.has(localId));
+          :(matchesRemoteId||matchesStoredId||localIds.has(localId));
         if(shouldRemove){
           store.delete(record.localId);
           removedLocalIds.push(record.localId);

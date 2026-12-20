@@ -92,7 +92,8 @@ function removeLocalDelivery(localId){
 }
 function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
   const values=Array.isArray(remoteIds)?remoteIds:[remoteIds];
-  const ids=new Set(values.filter(v=>v!=null).map(String));
+  const ids=new Set(values.filter(v=>v!=null).map(v=>typeof v==="object"?String(v.firestoreId||""):String(v)));
+  const localIds=new Set(values.filter(v=>v&&typeof v==="object"&&v.pwaLocalId).map(v=>String(v.pwaLocalId)));
   saveQueue=saveQueue.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
     if(!db){resolve();return}
     const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),get=store.getAll();
@@ -101,10 +102,13 @@ function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
       for(const record of get.result||[]){
         const isPending=record.sync==="PENDENTE"||record.sincronizacao==="PENDENTE";
         const firestoreId=record.firestoreId==null?"":String(record.firestoreId);
-        const identity=firestoreId||(!isPending?String(record.id??""):"");
-        if(!identity)continue;
-        // Exclusão explícita vence uma edição local pendente; snapshot só remove sincronizados.
-        const shouldRemove=fullSnapshot?(!isPending&&!ids.has(identity)):ids.has(identity);
+        const recordId=String(record.id??"");
+        const localId=String(record.localId??"");
+        const matchesRemoteId=!!firestoreId&&ids.has(firestoreId);
+        const matchesStoredId=!isPending&&ids.has(recordId);
+        const shouldRemove=fullSnapshot
+          ?(!isPending&&!ids.has(firestoreId||recordId))
+          :(matchesRemoteId||matchesStoredId||localIds.has(localId));
         if(shouldRemove){
           store.delete(record.localId);
           removedLocalIds.push(record.localId);
@@ -126,8 +130,9 @@ function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
   }));
   return saveQueue;
 }
-function receiveRemoteRemoval(firestoreId){
-  return removeRemoteDeliveries([String(firestoreId)],false).catch(e=>console.error("Falha ao remover entrega excluída remotamente:",e));
+function receiveRemoteRemoval(deletion){
+  const payload=deletion&&typeof deletion==="object"?deletion:{firestoreId:String(deletion)};
+  return removeRemoteDeliveries([payload],false).catch(e=>console.error("Falha ao remover entrega excluída remotamente:",e));
 }
 function reconcileRemoteSnapshot(remoteIds){
   return removeRemoteDeliveries(remoteIds,true).catch(e=>console.error("Falha ao reconciliar entregas com Firebase:",e));

@@ -106,7 +106,8 @@ class MainActivity : Activity() {
                         snapshot.documentChanges.forEach { change ->
                             val document = change.document
                             val id = document.id
-                            val deletedId = if (document.getString("tipoDocumento") == "exclusao_entrega") {
+                            val isTombstone = document.getString("tipoDocumento") == "exclusao_entrega"
+                            val deletedId = if (isTombstone) {
                                 document.getString("firestoreId") ?: id.removePrefix("__excluida__")
                             } else if (change.type == DocumentChange.Type.REMOVED) {
                                 id
@@ -114,7 +115,11 @@ class MainActivity : Activity() {
                                 null
                             }
                             if (deletedId?.toLongOrNull() != null) {
-                                val js = "window.__nativeDeliveryRemoved && window.__nativeDeliveryRemoved(${JSONObject.quote(deletedId)})"
+                                val deletion = JSONObject().apply {
+                                    put("firestoreId", deletedId)
+                                    put("pwaLocalId", document.getString("pwaLocalId"))
+                                }
+                                val js = "window.__nativeDeliveryRemoved && window.__nativeDeliveryRemoved($deletion)"
                                 webView.post { webView.evaluateJavascript(js, null) }
                             }
                         }

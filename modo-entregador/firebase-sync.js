@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { initializeAppCheck, CustomProvider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
-import { getFirestore, collection, doc, onSnapshot, query, where, limit, getDocs, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, query, where, getDocs, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAniT2jFCHtCXfKVmBuLN2rVXMLlMQzAJI",
@@ -78,7 +78,7 @@ export function connectFirebase({onRemote,onRemoved,onSnapshotComplete,onStatus}
           onSnapshotComplete?.(remoteIds);
         }
         onStatus?.("Firebase atualizado");
-      },error=>onStatus?.("Falha ao receber: "+(error.message||"erro").slice(0,110)));
+      },error=>{unsubscribe?.();unsubscribe=null;readyPromise=null;onStatus?.("Falha ao receber: "+(error.message||"erro").slice(0,110));});
       return true;
     } catch(e) {
       readyPromise=null;
@@ -97,8 +97,12 @@ export async function sendDelivery(item) {
   // Firestore Web SDK não permite tx.get(query). Procura a entrega existente
   // antes da transação e, dentro dela, lê apenas a referência do documento.
   if(!id&&item.localId){
-    const identitySnap=await getDocs(query(deliveries,where("pwaLocalId","==",item.localId),limit(1)));
-    if(!identitySnap.empty)id=identitySnap.docs[0].id;
+    const identitySnap=await getDocs(query(deliveries,where("pwaLocalId","==",item.localId)));
+    const identityDocs=identitySnap.docs;
+    const deletedIdentity=identityDocs.find(s=>s.data().tipoDocumento==="exclusao_entrega");
+    if(deletedIdentity){const deleted=new Error("DELIVERY_DELETED");deleted.code="DELIVERY_DELETED";throw deleted;}
+    const liveIdentity=identityDocs.find(s=>s.data().tipoDocumento!=="exclusao_entrega");
+    if(liveIdentity)id=liveIdentity.id;
   }
   for(let attempt=0;attempt<8&&!saved;attempt++){
     const candidate=id||candidateId();
@@ -115,10 +119,13 @@ export async function sendDelivery(item) {
     if(!item.firestoreId)data.criadoEm=serverTimestamp();
     const targetRef=doc(firestore,"entregas",candidate);
     const tombstoneRef=doc(firestore,"entregas","__excluida__"+candidate);
+    const identityTombstoneRef=item.localId?doc(firestore,"entregas","__excluida_pwa__"+encodeURIComponent(item.localId)):null;
     try{
       id=await runTransaction(firestore,async tx=>{
-        // A lápide e a exclusão são gravadas em lote pelo painel.
-        // A transação impede que um aparelho offline recrie um registro excluído.
+        // A lápide por ID numérico protege entregas já vinculadas; a lápide por pwaLocalId
+        // protege o intervalo em que o Firestore gravou, mas o aparelho ainda não salvou o ID.
+        const identityTombstone=identityTombstoneRef?await tx.get(identityTombstoneRef):null;
+        if(identityTombstone?.exists()){const deleted=new Error("DELIVERY_DELETED");deleted.code="DELIVERY_DELETED";throw deleted;}
         const tombstone=await tx.get(tombstoneRef);
         if(tombstone.exists()){
           // Colisão do ID aleatório: tenta outro. ID já conhecido: respeita a exclusão.

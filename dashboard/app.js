@@ -693,11 +693,35 @@ async function saveConfig(){
     msg.textContent="Falha em "+etapa+": "+firebaseErrorDetails(e);
     msg.className="save-msg error";
   }
-}async function showSettings(){
+}
+// Instalar o painel como aplicativo (PWA)
+let installPrompt=null,appInstalled=false;
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;appInstalled=false;renderInstallCard();});
+window.addEventListener("appinstalled",()=>{installPrompt=null;appInstalled=true;renderInstallCard();});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+function installHelp(){
+  const ua=navigator.userAgent;
+  if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))return "No iPhone: toque no botão Compartilhar do Safari e depois em “Adicionar à Tela de Início”.";
+  if(/Android/.test(ua))return "Abra o menu do navegador (três pontinhos) e toque em “Instalar aplicativo” ou “Adicionar à tela inicial”.";
+  return "Abra o painel no Chrome, Edge ou Brave e clique no ícone de instalar, no fim da barra de endereço. Se o painel já estiver instalado, abra pelo ícone dele.";
+}
+function renderInstallCard(){
+  const card=document.querySelector("#installCard");if(!card)return;
+  const inApp=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  if(inApp||appInstalled){card.innerHTML='<div><h3>Aplicativo do painel</h3><p>'+(inApp?"Você já está usando o painel como aplicativo.":"Instalado. Abra pelo ícone “Painel SF”.")+'</p></div>';return;}
+  card.innerHTML='<div><h3>Aplicativo do painel</h3><p id="installMsg">Instale o painel no celular ou no computador e abra direto pelo ícone.</p></div><button class="primary" id="installButton">BAIXAR APLICATIVO</button>';
+  document.querySelector("#installButton").onclick=async()=>{
+    if(!installPrompt){document.querySelector("#installMsg").textContent=installHelp();return;}
+    const prompt=installPrompt;installPrompt=null;
+    await prompt.prompt();
+  };
+}
+async function showSettings(){
   setActive("settings");setTitle("Configurações");const c=await getConfig();
-  document.querySelector("#content").innerHTML='<article class="panel settings-card"><label class="field"><span>Valor pago ao entregador por entrega (R$)</span><input id="valorEntrega" inputmode="decimal" placeholder="0,00" value="'+(c.valorEntregaCentavos?(c.valorEntregaCentavos/100).toLocaleString("pt-BR",{minimumFractionDigits:2}):"")+'"><em>Valor atual: <b id="currentValue">'+money(c.valorEntregaCentavos)+'</b></em></label><label class="field"><span>Mensagem de cobrança no WhatsApp</span><textarea id="mensagemCobranca" rows="4" placeholder="Total do investimento na sua saúde : {{valor}}">'+esc(c.mensagemCobranca||"Total do investimento na sua saúde : {{valor}}")+'</textarea><em>Escreva {{valor}} onde o valor da compra deve aparecer.</em></label><button class="primary" id="saveConfig">SALVAR</button><div id="saveMsg" class="save-msg"></div></article><button class="modal-secondary logout" id="logoutButton">SAIR DO PAINEL</button>';
+  document.querySelector("#content").innerHTML='<article class="panel settings-card"><label class="field"><span>Valor pago ao entregador por entrega (R$)</span><input id="valorEntrega" inputmode="decimal" placeholder="0,00" value="'+(c.valorEntregaCentavos?(c.valorEntregaCentavos/100).toLocaleString("pt-BR",{minimumFractionDigits:2}):"")+'"><em>Valor atual: <b id="currentValue">'+money(c.valorEntregaCentavos)+'</b></em></label><label class="field"><span>Mensagem de cobrança no WhatsApp</span><textarea id="mensagemCobranca" rows="4" placeholder="Total do investimento na sua saúde : {{valor}}">'+esc(c.mensagemCobranca||"Total do investimento na sua saúde : {{valor}}")+'</textarea><em>Escreva {{valor}} onde o valor da compra deve aparecer.</em></label><button class="primary" id="saveConfig">SALVAR</button><div id="saveMsg" class="save-msg"></div></article><div class="panel charge-connection install-card" id="installCard"></div><button class="modal-secondary logout" id="logoutButton">SAIR DO PAINEL</button>';
   document.querySelector("#saveConfig").onclick=saveConfig;
   document.querySelector("#logoutButton").onclick=logout;
+  renderInstallCard();
 }
 function renderCurrentPage(){
   const page=document.querySelector("[data-page].active")?.dataset.page||"home";

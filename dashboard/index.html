@@ -1,30 +1,17 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#03101a"><meta http-equiv="Cache-Control" content="no-cache"><title>Samuel Frutas — Entregas</title><link rel="stylesheet" href="./styles.css?v=20261003-13"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#03101a"><meta http-equiv="Cache-Control" content="no-cache"><title>Samuel Frutas — Entregas</title><link rel="stylesheet" href="./styles.css?v=20270101-2"></head>
 <body>
-  <aside>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6"/></symbol><symbol id="i-deliveries" viewBox="0 0 24 24"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></symbol><symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5.5-6"/></symbol><symbol id="i-charges" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></symbol><symbol id="i-finance" viewBox="0 0 24 24"><path d="M4 20h16M6 16v-5M12 16V5M18 16V9"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/></symbol></svg>
+<aside>
   <div class="brand"><div class="logo">SF</div><div><h2>Samuel Frutas</h2><small>Sistema de Entregas</small></div></div>
-  <nav class="side-nav">
-    <button data-page="home">⌂ <span>Início</span></button>
-    <button data-page="deliveries">▤ <span>Entregas</span></button>
-    <button data-page="done">✓ <span>Realizadas</span></button>
-    <button data-page="charges">▱ <span>Cobranças</span></button>
-    <button data-page="finance">R$ <span>Financeiro</span></button>
-    <button data-page="settings">⚙ <span>Configurações</span></button>
-  </nav>
-  <div class="status">● Firebase<br><small>Aguardando conexão</small></div>
+  <nav class="side-nav"><button data-page="home"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg><span>Início</span></button><button data-page="deliveries"><svg class="icon" aria-hidden="true"><use href="#i-deliveries"></use></svg><span>Entregas</span></button><button data-page="done"><svg class="icon" aria-hidden="true"><use href="#i-done"></use></svg><span>Realizadas</span></button><button data-page="charges"><svg class="icon" aria-hidden="true"><use href="#i-charges"></use></svg><span>Cobranças</span></button><button data-page="finance"><svg class="icon" aria-hidden="true"><use href="#i-finance"></use></svg><span>Financeiro</span></button><button data-page="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span>Configurações</span></button></nav>
+  <div class="status off">● Conectando<br><small>Aguardando conexão</small></div>
 </aside>
 <main>
-  <header>
-    <div><small>PAINEL DO RESPONSÁVEL</small><h1 id="pageTitle">Visão geral</h1></div>
-    <div class="sync-badge"><i></i> Sincronizado</div>
-  </header>
-  <section id="content">
-    <div class="hero"><div><small>HOJE</small><h2>Controle das entregas</h2><p>Acompanhe em tempo real o que foi registrado pelo entregador no APK.</p></div><strong class="hero-icon">▣</strong></div>
-    <div class="stats"><article><small>ENTREGAS HOJE</small><strong>0</strong><span id="todayHint">Nenhuma registrada</span></article><article><small>PENDENTES</small><strong>0</strong><span>Aguardando conclusão</span></article><article><small>REALIZADAS</small><strong>0</strong><span>Concluídas hoje</span></article><article><small>CAIXINHA</small><strong>R$ 0,00</strong><span>Hoje</span></article></div>
-    <div class="columns"><article class="panel"><div class="panel-head"><div><small>ACOMPANHAMENTO</small><h3>Entregas recentes</h3></div><span class="live-dot">AO VIVO</span></div><div id="recentes" class="delivery-list"><div class="empty"><b>▤</b><strong>Nenhuma entrega sincronizada</strong><p>Quando o entregador registrar uma entrega no APK, ela aparecerá aqui.</p></div></div></article><article class="panel"><small>ENTREGADOR</small><h3>Resumo do dia</h3><div class="rows"><div>Valor por entrega <b>R$ 0,00</b></div><div>Entregas realizadas <b>0</b></div><div>Total a pagar <b>R$ 0,00</b></div></div></article></div>
-  </section>
+  <header><h1 id="pageTitle">Início</h1><div class="sync-badge off"><i></i> Conectando</div></header>
+  <section id="content"></section>
 </main>
-<nav class="mobile-nav"><button data-page="home">⌂<span>Início</span></button><button data-page="deliveries">▤<span>Entregas</span></button><button data-page="done">✓<span>Realizadas</span></button><button data-page="charges">▱<span>Cobranças</span></button><button data-page="finance">R$<span>Financeiro</span></button><button data-page="settings">⚙<span>Config.</span></button></nav>
-<script src="https://www.gstatic.com/firebasejs/11.9.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/11.9.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/11.9.1/firebase-firestore-compat.js"></script><script src="https://accounts.google.com/gsi/client" async defer></script><script src="./firebase-config.js?v=20261003-1"></script><script src="./app.js?v=20270101-1"></script><script src="./realizadas-extras.js?v=20261006-1"></script><script src="./editar-id-hotfix.js?v=20270101-1"></script>
+<nav class="mobile-nav"><button data-page="home"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg><span>Início</span></button><button data-page="deliveries"><svg class="icon" aria-hidden="true"><use href="#i-deliveries"></use></svg><span>Entregas</span></button><button data-page="done"><svg class="icon" aria-hidden="true"><use href="#i-done"></use></svg><span>Realizadas</span></button><button data-page="charges"><svg class="icon" aria-hidden="true"><use href="#i-charges"></use></svg><span>Cobranças</span></button><button data-page="finance"><svg class="icon" aria-hidden="true"><use href="#i-finance"></use></svg><span>Financeiro</span></button><button data-page="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span>Config.</span></button></nav>
+<script src="https://www.gstatic.com/firebasejs/11.9.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/11.9.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/11.9.1/firebase-firestore-compat.js"></script><script src="https://accounts.google.com/gsi/client" async defer></script><script src="./firebase-config.js?v=20261003-1"></script><script src="./app.js?v=20270101-2"></script><script src="./editar-id-hotfix.js?v=20270101-2"></script>
 </body></html>

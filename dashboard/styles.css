@@ -12,7 +12,8 @@ aside{width:240px;flex:0 0 240px;background:var(--side);border-right:1px solid v
 .brand{display:flex;align-items:center;gap:12px;padding:0 4px}
 .brand h2{font-size:17px}
 .brand small{color:var(--muted);font-size:13px}
-.logo{width:42px;height:42px;flex:none;background:var(--green);color:var(--bg);border-radius:12px;display:grid;place-items:center;font-weight:900}
+.logo{width:46px;height:46px;flex:none;display:block;border-radius:11px}
+.login-card .logo{width:72px;height:72px;border-radius:17px}
 .side-nav{display:grid;gap:4px;margin-top:28px}
 .side-nav button{background:transparent;border:0;color:var(--muted);padding:12px;border-radius:10px;text-align:left;font-size:15px;display:flex;gap:12px;align-items:center}
 .side-nav button:hover{color:var(--text);background:var(--surface)}

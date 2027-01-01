@@ -373,7 +373,7 @@ function showFatal(msg){document.body.innerHTML='<div class="fatal"><h2>Firebase
 function showLogin(){
   let el=document.getElementById("loginOverlay"); if(el)return;
   el=document.createElement("div");el.id="loginOverlay";el.className="login-overlay";
-  el.innerHTML='<div class="login-card"><div class="logo">SF</div><small>PAINEL DO RESPONSÁVEL</small><h1>Entrar no sistema</h1><p>Use o seu e-mail e a sua senha.</p><label>E-mail<input id="loginEmail" type="email" autocomplete="username" placeholder="seu@email.com"></label><label>Senha<input id="loginPassword" type="password" autocomplete="current-password" placeholder="Senha"></label><button class="primary" id="loginButton">ENTRAR</button><div id="loginMsg" class="save-msg"></div></div>';
+  el.innerHTML='<div class="login-card"><img class="logo" src="./icon-192.png?v=2" alt="" width="46" height="46"><small>PAINEL DO RESPONSÁVEL</small><h1>Entrar no sistema</h1><p>Use o seu e-mail e a sua senha.</p><label>E-mail<input id="loginEmail" type="email" autocomplete="username" placeholder="seu@email.com"></label><label>Senha<input id="loginPassword" type="password" autocomplete="current-password" placeholder="Senha"></label><button class="primary" id="loginButton">ENTRAR</button><div id="loginMsg" class="save-msg"></div></div>';
   document.body.appendChild(el);
   document.getElementById("loginButton").onclick=login;
   ["loginEmail","loginPassword"].forEach(id=>document.getElementById(id).addEventListener("keydown",e=>{if(e.key==="Enter")login();}));

@@ -395,6 +395,7 @@ function startListener(){
     setSyncStatus(true,"Sincronizado em tempo real");
     renderCurrentPage();
     backfillDeliveryPayout();
+    cleanOldDeliveries(snap);
   },e=>{
     setSyncStatus(false,"Erro: "+(e.code||"leitura"));
     currentDocs=[];
@@ -409,6 +410,33 @@ function addDeletionToBatch(batch,e){
   batch.set(col.doc("__excluida__"+String(e.id)),tombstoneData);
   if(e.pwaLocalId)batch.set(col.doc("__excluida_pwa__"+encodeURIComponent(String(e.pwaLocalId))),tombstoneData);
   batch.delete(col.doc(String(e.id)));
+}
+// Guarda só os 3 últimos dias trabalhados. Ficam de fora da limpeza as cobranças
+// em aberto (até marcar "JÁ COBREI") e as entregas que nunca foram finalizadas.
+const WORKED_DAYS_KEPT=3;
+let lastCleanupCutoff=null;
+function expiredDeliveries(docs,today){
+  const validDay=e=>/^\d{4}-\d{2}-\d{2}$/.test(e.dia||"")&&e.dia<=today;
+  const done=docs.filter(e=>!!e.realizada&&validDay(e));
+  const cutoff=[...new Set(done.map(e=>e.dia))].sort().reverse()[WORKED_DAYS_KEPT-1];
+  return {cutoff,items:cutoff?done.filter(e=>e.dia<cutoff&&!isPendingCharge(e)):[]};
+}
+async function cleanOldDeliveries(snap){
+  // Só decide com a lista completa confirmada pelo servidor.
+  if(snap.metadata.fromCache)return;
+  const {cutoff,items}=expiredDeliveries(currentDocs,todayKey());
+  if(!cutoff||cutoff===lastCleanupCutoff)return;
+  lastCleanupCutoff=cutoff;
+  try{
+    for(let i=0;i<items.length;i+=150){
+      const batch=db.batch();
+      items.slice(i,i+150).forEach(e=>addDeletionToBatch(batch,e));
+      await batch.commit();
+    }
+  }catch(err){
+    lastCleanupCutoff=null;
+    console.error("Falha ao limpar entregas antigas:",err);
+  }
 }
 async function backfillDeliveryPayout(){
   try{

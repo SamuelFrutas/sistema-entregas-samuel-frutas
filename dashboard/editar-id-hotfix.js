@@ -22,6 +22,7 @@
       setSyncStatus(true,"Sincronizado em tempo real");
       renderCurrentPage();
       backfillDeliveryPayout();
+      cleanOldDeliveries(snap);
     },e=>{
       setSyncStatus(false,"Erro: "+(e.code||"leitura"));
       currentDocs=[];

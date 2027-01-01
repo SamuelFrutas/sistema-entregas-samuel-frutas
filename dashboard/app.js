@@ -685,7 +685,8 @@ function renderCurrentPage(){
   else if(page==="done")showDone();
   else if(page==="charges")showCharges();
   else if(page==="finance")showFinance();
-  else if(page==="settings")showSettings();
+  // Esta tela não mostra entregas; redesenhar apagaria o que está sendo digitado.
+  else if(page==="settings"&&!document.querySelector("#valorEntrega"))showSettings();
 }
 
 document.querySelectorAll("[data-page]").forEach(b=>{

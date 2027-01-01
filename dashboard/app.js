@@ -451,10 +451,14 @@ function openDelivery(id){
   document.getElementById("editPagamento").value=e.pagamentoInicial||"NAO_INFORMADO";
   document.getElementById("closeDelivery").onclick=()=>overlay.remove();
   document.getElementById("saveDelivery").onclick=async()=>{
-    const valor=parseMoney(document.getElementById("editValor").value);
-    const updated={...e,predio:document.getElementById("editPredio").value.trim(),bloco:document.getElementById("editBloco").value.trim(),apartamento:document.getElementById("editApto").value.trim(),semEndereco:document.getElementById("editSemEndereco").checked,enderecoReferencia:document.getElementById("editReferencia").value.trim(),valorCompraCentavos:valor,pagamentoInicial:document.getElementById("editPagamento").value};
     const msg=document.getElementById("editMsg");
-    try{await db.collection("entregas").doc(e.id).update(updated);msg.textContent="Alterações salvas.";msg.className="save-msg ok";setTimeout(()=>overlay.remove(),500);}
+    const valor=parseMoney(document.getElementById("editValor").value);
+    const form={predio:document.getElementById("editPredio").value.trim(),bloco:document.getElementById("editBloco").value.trim(),apartamento:document.getElementById("editApto").value.trim(),semEndereco:document.getElementById("editSemEndereco").checked,enderecoReferencia:document.getElementById("editReferencia").value.trim(),valorCompraCentavos:valor,pagamentoInicial:document.getElementById("editPagamento").value};
+    // Grava só o que foi mudado nesta janela, para não desfazer o que o
+    // entregador registrou (pagamento, finalização) enquanto ela estava aberta.
+    const before={predio:e.predio||"",bloco:e.bloco||"",apartamento:e.apartamento||"",semEndereco:!!e.semEndereco,enderecoReferencia:e.enderecoReferencia||"",valorCompraCentavos:e.valorCompraCentavos??null,pagamentoInicial:e.pagamentoInicial||"NAO_INFORMADO"};
+    const updated=Object.fromEntries(Object.entries(form).filter(([k,v])=>v!==before[k]));
+    try{if(Object.keys(updated).length)await db.collection("entregas").doc(e.id).update(updated);msg.textContent="Alterações salvas.";msg.className="save-msg ok";setTimeout(()=>overlay.remove(),500);}
     catch(err){msg.textContent="Não foi possível salvar.";msg.className="save-msg error";}
   };
   document.getElementById("deleteDelivery").onclick=async()=>{

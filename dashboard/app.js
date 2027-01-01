@@ -539,7 +539,10 @@ function openNewDelivery(){
     try{
       const idNumber=await nextDashboardDeliveryId();
       const id=String(idNumber);
-      await db.collection("entregas").doc(id).set({...data,id:idNumber,atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()});
+      await db.collection("entregas").doc(id).set({...data,id:idNumber,
+        // Sem este campo o Modo Entregador não consegue enviar a finalização.
+        pwaLocalId:"firestore:"+id,
+        atualizadoEm:firebase.firestore.FieldValue.serverTimestamp()});
       overlay.remove();
     }catch(err){msg.textContent="Não foi possível adicionar.";msg.className="save-msg error";}
   };

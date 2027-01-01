@@ -55,10 +55,12 @@ function contactSearchText(person){
     person.phone||""
   ].join(" ");
 }
+function normalizeSearch(v){
+  return String(v??"").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
+}
 function contactNameMatches(person,term){
-  const norm=v=>String(v||"").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+/g," ");
-  const q=norm(term);
-  const name=norm(googleContactName(person));
+  const q=normalizeSearch(term);
+  const name=normalizeSearch(googleContactName(person));
   if(!q)return false;
   return name===q || name.startsWith(q+" ") || name.includes(" "+q) || name.includes(q);
 }
@@ -74,7 +76,6 @@ async function openChargeContactPicker(e,initialTerm=""){
   // o campo é uma pesquisa completamente independente e pode ser apagado/trocado.
   search.value=String(initialTerm||"");
 
-  const normalizeSearch=v=>String(v??"").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+/g," ");
   const render=()=>{
     const q=normalizeSearch(search.value);
     const list=googleContactsCache.filter(p=>!q||normalizeSearch(contactSearchText(p)).includes(q)).slice(0,80);

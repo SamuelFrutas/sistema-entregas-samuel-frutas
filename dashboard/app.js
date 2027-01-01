@@ -305,7 +305,16 @@ function showCharges(){
 }
 
 function money(c){return (Number(c||0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});}
-function parseMoney(v){const s=String(v||"").trim().replace(/R\$\s?/g,"").replace(/\./g,"").replace(",", ".");const n=Number(s);return Number.isFinite(n)&&n>=0?Math.round(n*100):null;}
+// Centavos, ou null se vazio/inválido. Aceita 12,50  12.50  1.250  1.250,00
+function parseMoney(v){
+  const s=String(v||"").replace(/R\$/g,"").replace(/\s/g,"");
+  let n;
+  if(/^(\d+|\d{1,3}(\.\d{3})+)(,\d{0,2})?$/.test(s))n=Number(s.replace(/\./g,"").replace(",","."));
+  else if(/^\d+\.\d{1,2}$/.test(s))n=Number(s);
+  else return null;
+  return Math.round(n*100);
+}
+function moneyIsInvalid(v){return String(v||"").trim()!==""&&parseMoney(v)===null;}
 function todayKey(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function formatEndereco(e){
   if(e.semEndereco) return e.enderecoReferencia?"Sem endereço • "+e.enderecoReferencia:"Sem endereço";
@@ -453,6 +462,7 @@ function openDelivery(id){
   document.getElementById("saveDelivery").onclick=async()=>{
     const msg=document.getElementById("editMsg");
     const valor=parseMoney(document.getElementById("editValor").value);
+    if(moneyIsInvalid(document.getElementById("editValor").value)){msg.textContent="Confira o valor da compra.";msg.className="save-msg error";return;}
     const form={predio:document.getElementById("editPredio").value.trim(),bloco:document.getElementById("editBloco").value.trim(),apartamento:document.getElementById("editApto").value.trim(),semEndereco:document.getElementById("editSemEndereco").checked,enderecoReferencia:document.getElementById("editReferencia").value.trim(),valorCompraCentavos:valor,pagamentoInicial:document.getElementById("editPagamento").value};
     // Grava só o que foi mudado nesta janela, para não desfazer o que o
     // entregador registrou (pagamento, finalização) enquanto ela estava aberta.
@@ -504,6 +514,7 @@ function openNewDelivery(){
   document.getElementById("createDelivery").onclick=async()=>{
     const valor=parseMoney(document.getElementById("newValor").value);
     const msg=document.getElementById("newMsg");
+    if(moneyIsInvalid(document.getElementById("newValor").value)){msg.textContent="Confira o valor da compra.";msg.className="save-msg error";return;}
     const data={dia:todayKey(),predio:document.getElementById("newPredio").value.trim(),bloco:document.getElementById("newBloco").value.trim(),apartamento:document.getElementById("newApto").value.trim(),semEndereco:document.getElementById("newSemEndereco").checked,enderecoReferencia:document.getElementById("newReferencia").value.trim(),valorCompraCentavos:valor,pagamentoInicial:document.getElementById("newPagamento").value,resultadoPagamento:"",formaPagamento:"",caixinhaCentavos:0,observacao:"",realizada:false,cobrancaFeita:false,sincronizacao:"SINCRONIZADA"};
     try{
       const idNumber=await nextDashboardDeliveryId();
@@ -623,7 +634,8 @@ async function saveDeliveryPayoutConfig(){
   }
 }
 async function saveConfig(){
-  const cents=parseMoney(document.querySelector("#valorEntrega").value),msg=document.querySelector("#saveMsg");
+  const taxa=document.querySelector("#valorEntrega").value;
+  const cents=taxa.trim()===""?0:parseMoney(taxa),msg=document.querySelector("#saveMsg");
   if(cents===null){msg.textContent="Informe um valor válido.";msg.className="save-msg error";return;}
   const mensagemCobranca=(document.querySelector("#mensagemCobranca").value||"").trim();
   if(!mensagemCobranca){msg.textContent="Informe a mensagem de cobrança.";msg.className="save-msg error";return;}

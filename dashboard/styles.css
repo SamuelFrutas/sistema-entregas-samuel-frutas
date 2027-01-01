@@ -104,6 +104,7 @@ textarea{min-height:84px;resize:vertical;line-height:1.45}
 .save-msg.ok{color:var(--green)}
 .save-msg.error{color:var(--danger)}
 .settings-card{display:grid;gap:20px;max-width:640px}
+.install-card{max-width:640px}
 .logout{margin-top:16px}
 .charge-connection{margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:16px}
 .charge-connection p{color:var(--muted);margin-top:4px}

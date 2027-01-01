@@ -118,6 +118,8 @@ function scheduleCloudReconnect(){if(cloudRetryTimer||!navigator.onLine)return;c
 const SENT_FIELDS=["dia","predio","bloco","apartamento","semEndereco","referencia","valor","pagamentoInicial","resultadoPagamento","formaPagamento","caixinha","observacaoFinal","observacaoEntrega","realizada"];
 const isPendingItem=e=>e.sync!=="SINCRONIZADA";
 const sentState=e=>JSON.stringify(SENT_FIELDS.map(k=>e[k]??null));
+// Enviadas que ainda não apareceram em nenhuma lista completa do banco.
+const justSent=new Set();
 function adoptRemoteId(item,firestoreId){
   const oldId=item.id,newId=Number(firestoreId);
   item.firestoreId=String(firestoreId);item.id=newId;
@@ -127,7 +129,7 @@ function adoptRemoteId(item,firestoreId){
   document.querySelectorAll('[data-id="'+oldId+'"]').forEach(el=>{el.dataset.id=String(newId)});
   document.querySelectorAll('[data-delivery-id="'+oldId+'"]').forEach(el=>{el.dataset.deliveryId=String(newId)});
 }
-async function syncPending(){if(syncBusy||!navigator.onLine||!db)return;syncBusy=true;try{const {sendDelivery}=await cloudModule();for(const item of [...items]){if(!isPendingItem(item)||!items.includes(item))continue;try{const sent=sentState(item);const firestoreId=await sendDelivery({...item,dataEntrega:item.dia||item.dataEntrega});adoptRemoteId(item,firestoreId);/* Mudou durante o envio: continua pendente e vai de novo. */if(sentState(item)===sent){item.sync="SINCRONIZADA";item.sincronizacao="SINCRONIZADA"}await persistOne(item);updateConnectionStatus()}catch(e){if(e?.code==="DELIVERY_DELETED"||e?.message==="DELIVERY_DELETED"){await removeLocalDelivery(item.localId);continue}console.warn("Sincronização pendente:",e);/* Sem conexão, para tudo; erro de uma entrega não segura as outras. */if(!navigator.onLine||["unavailable","deadline-exceeded"].includes(e?.code))break}}}finally{syncBusy=false;const pending=items.some(isPendingItem);if(pending)scheduleSyncRetry();else{syncRetryAttempt=0;clearTimeout(syncRetryTimer);syncRetryTimer=null}}}
+async function syncPending(){if(syncBusy||!navigator.onLine||!db)return;syncBusy=true;try{const {sendDelivery}=await cloudModule();for(const item of [...items]){if(!isPendingItem(item)||!items.includes(item))continue;try{const sent=sentState(item);const firestoreId=await sendDelivery({...item,dataEntrega:item.dia||item.dataEntrega});adoptRemoteId(item,firestoreId);justSent.add(String(firestoreId));/* Mudou durante o envio: continua pendente e vai de novo. */if(sentState(item)===sent){item.sync="SINCRONIZADA";item.sincronizacao="SINCRONIZADA"}await persistOne(item);updateConnectionStatus()}catch(e){if(e?.code==="DELIVERY_DELETED"||e?.message==="DELIVERY_DELETED"){await removeLocalDelivery(item.localId);continue}console.warn("Sincronização pendente:",e);/* Sem conexão, para tudo; erro de uma entrega não segura as outras. */if(!navigator.onLine||["unavailable","deadline-exceeded"].includes(e?.code))break}}}finally{syncBusy=false;const pending=items.some(isPendingItem);if(pending)scheduleSyncRetry();else{syncRetryAttempt=0;clearTimeout(syncRetryTimer);syncRetryTimer=null}}}
 function removeLocalDelivery(localId){
   if(!localId)return Promise.resolve();
   saveQueue=saveQueue.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
@@ -147,6 +149,9 @@ function removeLocalDelivery(localId){
 }
 function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
   const values=Array.isArray(remoteIds)?remoteIds:[remoteIds];
+  // A lista pode ser de antes do último envio: só vale para o que já estava no banco nesta hora.
+  if(fullSnapshot)values.forEach(id=>justSent.delete(String(id)));
+  const removable=fullSnapshot?new Set(items.filter(e=>!isPendingItem(e)&&!justSent.has(String(e.firestoreId))).map(e=>String(e.localId))):null;
   const ids=new Set(values.filter(v=>v!=null).map(v=>typeof v==="object"?String(v.firestoreId||""):String(v)));
   const localIds=new Set(values.filter(v=>v&&typeof v==="object"&&v.pwaLocalId).map(v=>String(v.pwaLocalId)));
   saveQueue=saveQueue.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
@@ -162,7 +167,7 @@ function removeRemoteDeliveries(remoteIds,fullSnapshot=false){
         const matchesRemoteId=!!firestoreId&&ids.has(firestoreId);
         const matchesStoredId=ids.has(recordId);
         const shouldRemove=fullSnapshot
-          ?(!isPending&&!ids.has(firestoreId||recordId))
+          ?(!isPending&&removable.has(localId)&&!ids.has(firestoreId||recordId))
           :(matchesRemoteId||matchesStoredId||localIds.has(localId));
         if(shouldRemove){
           store.delete(record.localId);

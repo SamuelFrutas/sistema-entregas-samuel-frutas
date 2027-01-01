@@ -314,9 +314,12 @@ function renderChargeRow(e){
   const key=deliveryAddressKey(e);
   return '<div class="delivery-row charge-row"><div><strong>'+esc(formatEndereco(e))+'</strong><small>'+esc((e.dia||"—")+" • Não pago"+(key?" • "+key:""))+'</small></div><div class="row-end"><b>'+money(e.valorCompraCentavos)+'</b>'+chargeAction(e)+'</div></div>';
 }
+function isPendingCharge(e){
+  return !!e.realizada&&!e.cobrancaFeita&&e.resultadoPagamento!=="PAGO"&&(e.pagamentoInicial==="NAO_PAGO"||e.resultadoPagamento==="NAO_PAGO");
+}
 function showCharges(){
   setActive("charges");setTitle("Cobranças");
-  const unpaid=currentDocs.filter(e=>!!e.realizada&&!e.cobrancaFeita&&e.resultadoPagamento!=="PAGO"&&(e.pagamentoInicial==="NAO_PAGO"||e.resultadoPagamento==="NAO_PAGO"));
+  const unpaid=currentDocs.filter(isPendingCharge);
   document.querySelector("#content").innerHTML='<div class="page-head page-head-actions"><div><small>CLIENTES COM PAGAMENTO PENDENTE</small><h2>Cobrar pelo WhatsApp</h2><p>O sistema tenta localizar pelo endereço. Se a entrega foi cadastrada sem endereço, ele tenta encontrar automaticamente o nome informado nos contatos e, se necessário, abre a busca.</p></div><button class="primary add-btn" id="googleContactsButton">'+(googleContactsCache.length?"ATUALIZAR CONTATOS":"CONECTAR GOOGLE CONTATOS")+'</button></div><div class="panel charge-connection"><div><small>GOOGLE CONTACTS</small><h3>'+esc(googleContactsStatusText())+'</h3><p id="googleContactsMsg">Os contatos ficam armazenados no banco. Quando cadastrar novos clientes no Google, clique em “ATUALIZAR CONTATOS”.</p></div></div><article class="panel"><div class="panel-head"><div><small>PAGAMENTOS</small><h3>'+unpaid.length+' pendente'+(unpaid.length===1?"":"s")+'</h3></div></div><div class="delivery-list">'+(unpaid.length?unpaid.map(renderChargeRow).join(""):renderEmpty("Nenhuma cobrança pendente."))+'</div></article>';
   document.getElementById("googleContactsButton").onclick=updateGoogleContacts;
   if(!googleContactsDbLoaded){
@@ -382,12 +385,49 @@ function startListener(){
     if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
     renderCurrentPage();
     backfillDeliveryPayout();
+    cleanOldDeliveries(snap);
   },e=>{
     const status=document.querySelector(".status");
     if(status)status.innerHTML='● Firebase<br><small>Erro: '+(e.code||"leitura")+'</small>';
     currentDocs=[];
     renderCurrentPage();
   });
+}
+// Toda exclusão deixa o registro "__excluida__"; sem ele a entrega pode voltar
+// pela sincronização atrasada do celular.
+function addDeletionToBatch(batch,e){
+  const col=db.collection("entregas");
+  const tombstoneData={tipoDocumento:"exclusao_entrega",firestoreId:String(e.id),pwaLocalId:e.pwaLocalId||null,excluidaEm:firebase.firestore.FieldValue.serverTimestamp()};
+  batch.set(col.doc("__excluida__"+String(e.id)),tombstoneData);
+  if(e.pwaLocalId)batch.set(col.doc("__excluida_pwa__"+encodeURIComponent(String(e.pwaLocalId))),tombstoneData);
+  batch.delete(col.doc(String(e.id)));
+}
+// Guarda só os 3 últimos dias trabalhados. Ficam de fora da limpeza as cobranças
+// em aberto (até marcar "JÁ COBREI") e as entregas que nunca foram finalizadas.
+const WORKED_DAYS_KEPT=3;
+let lastCleanupCutoff=null;
+function expiredDeliveries(docs,today){
+  const validDay=e=>/^\d{4}-\d{2}-\d{2}$/.test(e.dia||"")&&e.dia<=today;
+  const done=docs.filter(e=>!!e.realizada&&validDay(e));
+  const cutoff=[...new Set(done.map(e=>e.dia))].sort().reverse()[WORKED_DAYS_KEPT-1];
+  return {cutoff,items:cutoff?done.filter(e=>e.dia<cutoff&&!isPendingCharge(e)):[]};
+}
+async function cleanOldDeliveries(snap){
+  // Só decide com a lista completa confirmada pelo servidor.
+  if(snap.metadata.fromCache)return;
+  const {cutoff,items}=expiredDeliveries(currentDocs,todayKey());
+  if(!cutoff||cutoff===lastCleanupCutoff)return;
+  lastCleanupCutoff=cutoff;
+  try{
+    for(let i=0;i<items.length;i+=150){
+      const batch=db.batch();
+      items.slice(i,i+150).forEach(e=>addDeletionToBatch(batch,e));
+      await batch.commit();
+    }
+  }catch(err){
+    lastCleanupCutoff=null;
+    console.error("Falha ao limpar entregas antigas:",err);
+  }
 }
 async function backfillDeliveryPayout(){
   try{
@@ -495,15 +535,7 @@ function openDelivery(id){
     if(!confirm("Excluir esta entrega? Essa ação não poderá ser desfeita."))return;
     try{
       const batch=db.batch();
-      const deliveryRef=db.collection("entregas").doc(String(e.id));
-      const tombstoneData={tipoDocumento:"exclusao_entrega",firestoreId:String(e.id),pwaLocalId:e.pwaLocalId||null,excluidaEm:firebase.firestore.FieldValue.serverTimestamp()};
-      const tombstoneRef=db.collection("entregas").doc("__excluida__"+String(e.id));
-      batch.set(tombstoneRef,tombstoneData);
-      if(e.pwaLocalId){
-        const identityTombstoneRef=db.collection("entregas").doc("__excluida_pwa__"+encodeURIComponent(String(e.pwaLocalId)));
-        batch.set(identityTombstoneRef,tombstoneData);
-      }
-      batch.delete(deliveryRef);
+      addDeletionToBatch(batch,e);
       await batch.commit();
       overlay.remove();
     }

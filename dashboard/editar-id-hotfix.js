@@ -23,6 +23,7 @@
       if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
       renderCurrentPage();
       backfillDeliveryPayout();
+      cleanOldDeliveries(snap);
     },e=>{
       const status=document.querySelector(".status");
       if(status)status.innerHTML='● Firebase<br><small>Erro: '+(e.code||"leitura")+'</small>';

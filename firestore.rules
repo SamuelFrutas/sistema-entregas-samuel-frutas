@@ -3,31 +3,56 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null;
+    // Dono do painel: só esta conta. Qualquer outra conta de e-mail não vale nada.
+    // (UID do usuário em Firebase > Authentication > Users.)
+    function dono() {
+      return request.auth != null
+        && request.auth.uid == "COLE_AQUI_O_UID_DO_DONO";
     }
 
-    function dashboardUser() {
-      return signedIn()
-        && request.auth.token.firebase.sign_in_provider == "password";
-    }
-
-    function deliveryApp() {
-      return signedIn()
+    // Modo Entregador, app Android antigo e ZAP entram de forma anônima.
+    function aplicativo() {
+      return request.auth != null
         && request.auth.token.firebase.sign_in_provider == "anonymous";
     }
 
+    function camposDaEntrega() {
+      return ["dia", "predio", "bloco", "apartamento", "semEndereco", "enderecoReferencia",
+        "valorCompraCentavos", "pagamentoInicial", "resultadoPagamento", "formaPagamento",
+        "caixinhaCentavos", "observacao", "observacaoEntrega", "realizada", "sincronizacao",
+        "criadoEm", "atualizadoEm", "valorEntregaCentavos", "pwaLocalId"];
+    }
+
+    function tiposCertos(d) {
+      return d.dia is string
+        && d.realizada is bool
+        && (d.get("valorCompraCentavos", null) == null || d.valorCompraCentavos is int)
+        && (d.get("caixinhaCentavos", null) == null || d.caixinhaCentavos is int);
+    }
+
     match /entregas/{entregaId} {
-      allow read: if dashboardUser() || deliveryApp();
-      allow create, update, delete: if dashboardUser() || deliveryApp();
+      allow read: if dono() || aplicativo();
+
+      // Os aplicativos só mexem em entregas (número). Não tocam nas configurações
+      // nem nos registros "__excluida__", e não apagam nada.
+      allow create: if dono() || (aplicativo()
+        && entregaId.matches("^-?[0-9]+$")
+        && request.resource.data.keys().hasOnly(camposDaEntrega().concat(["id", "cobrancaFeita"]))
+        && request.resource.data.get("cobrancaFeita", false) == false
+        && tiposCertos(request.resource.data));
+      allow update: if dono() || (aplicativo()
+        && entregaId.matches("^-?[0-9]+$")
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(camposDaEntrega())
+        && tiposCertos(request.resource.data));
+      allow delete: if dono();
     }
 
     match /configuracoes/entregador {
-      allow read, write: if dashboardUser();
+      allow read, write: if dono();
     }
 
     match /contatosGoogle/{contatoId} {
-      allow read, write: if dashboardUser();
+      allow read, write: if dono();
     }
   }
 }

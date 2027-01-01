@@ -19,13 +19,11 @@
           && !["config_entregador_publico","config_repasse_entregador"].includes(d.id)
           && !["configuracao_entregador","configuracao_repasse_entregador"].includes(v.tipoDocumento);
       }).map(d=>Object.assign({},d.data(),{id:d.id}));
-      const status=document.querySelector(".status");
-      if(status)status.innerHTML='● Firebase<br><small>Sincronizado em tempo real</small>';
+      setSyncStatus(true,"Sincronizado em tempo real");
       renderCurrentPage();
       backfillDeliveryPayout();
     },e=>{
-      const status=document.querySelector(".status");
-      if(status)status.innerHTML='● Firebase<br><small>Erro: '+(e.code||"leitura")+'</small>';
+      setSyncStatus(false,"Erro: "+(e.code||"leitura"));
       currentDocs=[];
       renderCurrentPage();
     });

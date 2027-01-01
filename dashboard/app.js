@@ -29,9 +29,28 @@ function normalizeWhatsapp(phone){
   if(n.length===10 || n.length===11) n="55"+n;
   return n;
 }
+// O endereço precisa aparecer inteiro: 10/2/30 não pode casar com 110/2/305
+// nem com 10/2/30/4, senão a cobrança vai para o cliente errado.
+function nameHasAddress(name,key){
+  const text=String(name||"").toUpperCase();
+  const parts=normalizeAddressKey(key).split("/").filter(Boolean);
+  if(!parts.length)return false;
+  const source=parts.map(part=>[...part].map((c,i)=>
+    (i&&!(/\d/.test(c)&&/\d/.test(part[i-1]))?"\\s*":"")+c.replace(/[^\p{L}\p{N}]/gu,"\\$&")
+  ).join("")).join("\\s*[/-]\\s*");
+  const finder=new RegExp(source,"g");
+  let m;
+  while((m=finder.exec(text))){
+    const before=text.slice(0,m.index),after=text.slice(m.index+m[0].length);
+    const cutBefore=/\d$|\d\s*[/-]\s*$/.test(before)||(/^\p{L}/u.test(m[0])&&/\p{L}$/u.test(before));
+    const cutAfter=/^\d|^\s*[/-]\s*\d|^[/-]?\p{L}(?!\p{L})/u.test(after);
+    if(!cutBefore&&!cutAfter)return true;
+    finder.lastIndex=m.index+1;
+  }
+  return false;
+}
 function contactMatches(person,key){
-  const name=person.names?.[0]?.displayName||"";
-  return normalizeAddressKey(name).includes(normalizeAddressKey(key));
+  return nameHasAddress(person.names?.[0]?.displayName||"",key);
 }
 function googleContactName(person){
   return String(person.names?.[0]?.displayName||person.nome||person.name||"Contato sem nome").trim();

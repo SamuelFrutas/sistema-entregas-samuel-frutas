@@ -138,7 +138,12 @@ export async function sendDelivery(item) {
           throw deleted;
         }
         const snap=await tx.get(targetRef);
-        if(snap.exists()&&snap.data().pwaLocalId!==item.localId)throw new Error("COLISAO_ID");
+        if(item.firestoreId){
+          // Entrega que já existia no banco (painel, ZAP, outro aparelho). Se sumiu, foi excluída.
+          if(!snap.exists()){const deleted=new Error("DELIVERY_DELETED");deleted.code="DELIVERY_DELETED";throw deleted;}
+          // Quem criou a entrega define a identidade dela; não trocar.
+          if(snap.data().pwaLocalId)data.pwaLocalId=snap.data().pwaLocalId;
+        }else if(snap.exists()&&snap.data().pwaLocalId!==item.localId)throw new Error("COLISAO_ID");
         tx.set(targetRef,data,{merge:true});
         return targetRef.id;
       });

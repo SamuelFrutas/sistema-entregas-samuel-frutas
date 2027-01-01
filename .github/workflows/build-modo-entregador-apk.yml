@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/modo-entregador-pwa
+      - claude/sharp-wright-e7enuv
       - fix/exclusao-entregas-apk
       - fix/exclusao-remota-entregas-v15
       - fix/entregador-sync-reliability

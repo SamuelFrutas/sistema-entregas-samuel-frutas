@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Samuel Frutas — Painel de Entregas",
-  "short_name": "Painel SF",
+  "name": "Entregas",
+  "short_name": "Entregas",
   "description": "Painel de entregas do Samuel Frutas",
   "lang": "pt-BR",
   "start_url": "./",

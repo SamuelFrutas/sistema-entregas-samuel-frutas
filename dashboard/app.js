@@ -708,7 +708,7 @@ function installHelp(){
 function renderInstallCard(){
   const card=document.querySelector("#installCard");if(!card)return;
   const inApp=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-  if(inApp||appInstalled){card.innerHTML='<div><h3>Aplicativo do painel</h3><p>'+(inApp?"Você já está usando o painel como aplicativo.":"Instalado. Abra pelo ícone “Painel SF”.")+'</p></div>';return;}
+  if(inApp||appInstalled){card.innerHTML='<div><h3>Aplicativo do painel</h3><p>'+(inApp?"Você já está usando o painel como aplicativo.":"Instalado. Abra pelo ícone “Entregas”.")+'</p></div>';return;}
   card.innerHTML='<div><h3>Aplicativo do painel</h3><p id="installMsg">Instale o painel no celular ou no computador e abra direto pelo ícone.</p></div><button class="primary" id="installButton">BAIXAR APLICATIVO</button>';
   document.querySelector("#installButton").onclick=async()=>{
     if(!installPrompt){document.querySelector("#installMsg").textContent=installHelp();return;}
